@@ -1,0 +1,134 @@
+
+const pptxgen=require("pptxgenjs"); const fs=require("fs");
+const pres=new pptxgen(); pres.layout="LAYOUT_WIDE"; pres.title="GrokBalls Pitch v6"; pres.author="Team GrokBalls";
+const INK="101114",CLOUD="F7F6F2",LIME="C8F542",CORAL="FF6B4A",SKY="5CC8FF",LILAC="A99BFF",WHITE="FFFFFF",MUTED="5B5E66";
+const LIMET="EEF9CF",LILT="E9E5FF",SKYT="DDF3FF",CORT="FFE3DB";
+const H="Fredoka",B="DM Sans",M="IBM Plex Mono";
+const R="/workspace/18_grokballs_hackaton/brand_v3/renders/grokballs_", L="/workspace/18_grokballs_hackaton/brand_v3/logo/";
+const S=JSON.parse(fs.readFileSync("/workspace/18_grokballs_hackaton/slides/v6_script.json","utf8"));
+const TOTAL=10;
+const sh=()=>({type:"outer",color:"101114",blur:12,offset:3,angle:90,opacity:0.10});
+function card(s,x,y,w,h,fill=WHITE,r=0.22){ s.addShape(pres.shapes.ROUNDED_RECTANGLE,{x,y,w,h,fill:{color:fill},line:{color:fill,width:0},rectRadius:r,shadow:sh()}); }
+function dcard(s,x,y,w,h){ s.addShape(pres.shapes.ROUNDED_RECTANGLE,{x,y,w,h,fill:{color:WHITE,transparency:30},line:{color:"B9B4A8",width:1.5,dashType:"dash"},rectRadius:0.22}); }
+function title(s,t,w=12.1,fs=38){ s.addText(t,{x:0.6,y:0.45,w,h:0.9,fontFace:H,bold:true,fontSize:fs,color:INK,margin:0,valign:"top"}); }
+function chip(s,t,x,y,w,fill,fs=13,color=INK){ s.addText(t,{x,y,w,h:0.42,shape:pres.shapes.ROUNDED_RECTANGLE,rectRadius:0.21,fill:{color:fill},line:{color:fill,width:0},fontFace:B,bold:true,fontSize:fs,color,align:"center",valign:"middle",margin:0}); }
+function mono(s,t,x,y,w,fill=INK,color=LIME,fs=11){ s.addText(t,{x,y,w,h:0.36,shape:pres.shapes.ROUNDED_RECTANGLE,rectRadius:0.08,fill:{color:fill},line:{color:fill,width:0},fontFace:M,fontSize:fs,color,align:"left",valign:"middle",margin:4}); }
+function body(s,t,x,y,w,h,fs=16,color=INK,bold=false){ s.addText(t,{x,y,w,h,fontFace:B,fontSize:fs,color,margin:0,valign:"top",bold}); }
+function head(s,t,x,y,w,fs=24){ s.addText(t,{x,y,w,h:0.5,fontFace:H,bold:true,fontSize:fs,color:INK,margin:0,valign:"top"}); }
+function img(s,f,x,y,w,h){ s.addImage({path:f,x,y,w,h}); }
+function foot(s,n){ img(s,L+"grokballs-icon.png",0.6,6.93,0.32,0.32); s.addText("GrokBalls v6  ·  Powered by Grok Bot",{x:1.0,y:6.95,w:6,h:0.3,fontFace:B,fontSize:11,bold:true,color:MUTED,margin:0});
+  s.addText(String(n).padStart(2,"0")+" / "+TOTAL,{x:11.2,y:6.95,w:1.5,h:0.3,fontFace:M,fontSize:11,color:MUTED,align:"right",margin:0}); }
+function base(n,bg=CLOUD){ const s=pres.addSlide(); s.background={color:bg}; foot(s,n); s.addNotes(S[n-1]); return s; }
+function arrow(s,x,y){ s.addText("→",{x,y,w:0.4,h:0.5,fontFace:B,bold:true,fontSize:24,color:INK,align:"center",margin:0}); }
+function tf(s){ chip(s,"[TEAM TO FILL]",10.3,0.5,2.4,CORAL,12,WHITE); }
+
+// 1 cover
+{ const s=base(1);
+  img(s,L+"grokballs-logo-horizontal.png",0.5,0.55,5.4,1.28);
+  s.addText("Grok Bot, in the physical world.",{x:0.6,y:2.2,w:6.6,h:1.4,fontFace:H,bold:true,fontSize:40,color:INK,margin:0,valign:"top"});
+  body(s,"Your desk buddy that has your back.",0.6,3.65,6.4,0.5,22,INK,true);
+  s.addShape(pres.shapes.ROUNDED_RECTANGLE,{x:5.05,y:4.12,w:0.85,h:0.09,fill:{color:LIME},line:{color:LIME,width:0},rectRadius:0.04});
+  [["⚡ Focus",LIME,1.25],["✦ Create",CORAL,1.35],["▦ Organize",SKY,1.55],["♥ Keep You Going",LILAC,2.15]].reduce((x,c)=>{chip(s,c[0],x,4.6,c[2],c[1],12,INK); return x+c[2]+0.12;},0.6);
+  mono(s,"STATUS: IDLE · posture 92 · Grok Bot online",0.6,5.35,4.6);
+  body(s,"Grok Bot Hackathon · Chiang Mai · 12 Dec 2026",0.6,6.0,7,0.3,13,MUTED,true);
+  body(s,"[TEAM NAME] · [TEAM TO FILL: names and roles]",0.6,6.35,7,0.3,13,INK,true);
+  card(s,7.6,0.55,5.15,6.1,LIMET,0.3);
+  img(s,R+"pebble_hero.jpg",7.85,0.95,4.65,4.65);
+  s.addText("PEBBLE · the calm & friendly companion",{x:7.85,y:5.85,w:4.65,h:0.4,fontFace:M,fontSize:12,color:INK,align:"center",margin:0});
+}
+// 2 problem
+{ const s=base(2);
+  title(s,"Grok Bot lives online. We sit too long.");
+  card(s,0.6,1.6,5.2,2.3,WHITE); head(s,"Grok Bot",0.9,1.8,4.6);
+  body(s,"An AI teammate with its own computer. It works in the cloud around the clock and finishes jobs end to end.",0.9,2.35,4.6,1.4,16);
+  card(s,0.6,4.15,5.2,2.4,LILT); head(s,"The people it helps",0.9,4.35,4.6);
+  body(s,"Same posture for hours. Eyes on a screen. Breaks skipped. A phone alarm lives on the very screen we are stuck on.",0.9,4.9,4.6,1.5,16);
+  card(s,6.2,1.6,6.5,4.95,WHITE,0.25);
+  img(s,R+"pebble_desk_nudge.jpg",6.4,1.8,6.1,3.43);
+  mono(s,"STATUS: NUDGE · posture 62 · slouching 3s",6.4,5.4,4.3);
+  body(s,"So we gave Grok Bot a body.",6.4,5.9,6,0.5,18,INK,true);
+}
+// 3 meet
+{ const s=base(3);
+  title(s,"Meet GrokBalls: a Grok Bot with a body.");
+  [["⚡ Focus",LIME,1.4],["✦ Create",CORAL,1.5],["▦ Organize",SKY,1.7],["♥ Keep You Going",LILAC,2.3]].reduce((x,c)=>{chip(s,c[0],x,1.35,c[2],c[1],13,INK); return x+c[2]+0.15;},0.6);
+  const dev=[["Pebble","The calm & friendly companion","pebble_hero",LIMET],["Peek","The curious & expressive sidekick","peek_hero",LILT]];
+  dev.forEach((d,i)=>{ const x=0.6+i*4.05; card(s,x,2.0,3.85,4.6,d[3],0.28); img(s,R+d[2]+".jpg",x+0.42,2.15,3.0,3.0);
+    head(s,d[0],x+0.3,5.2,3.3,24); body(s,d[1],x+0.3,5.7,3.3,0.6,14,INK); });
+  const it=[["Watch","A camera and a pose model read how you sit.",SKYT],["Nudge","When you slouch, it says a short, kind line out loud.",CORT],["Help","Hold space and ask. It hands real jobs to Grok Bot.",LIMET]];
+  it.forEach((a,i)=>{ const y=2.0+i*1.4; card(s,8.85,y,3.85,1.25,a[2]); head(s,a[0],9.1,y+0.12,3.4,20); body(s,a[1],9.1,y+0.58,3.4,0.6,13); });
+  chip(s,"Not an alarm. A friend.",8.85,6.2,3.85,INK,14,WHITE);
+}
+// 4 how
+{ const s=base(4);
+  title(s,"How it works: see, nudge, talk, delegate.");
+  const st=[["1  See","Camera + pose model","Reads your shoulders and ears in the browser and gives a posture score from 0 to 100.","STATUS: IDLE · posture 88",LIMET],["2  Nudge","Score under 75","After 3 seconds the ring turns red and the robot speaks. At most one nudge every 30 seconds.","STATUS: ALERT · posture 62",CORT],["3  Talk","Voice agent","Hold the space bar to talk. It can check your posture, show a card or hand over a task.","STATUS: LISTENING",LILT],["4  Delegate","Grok Bot","A chief bot picks a research bot or a drafting bot. The answer comes back and the robot says it.","STATUS: SPEAKING",SKYT]];
+  st.forEach((a,i)=>{ const x=0.6+i*3.12; card(s,x,1.6,2.8,4.1,a[4]);
+    head(s,a[0],x+0.22,1.8,2.4,24); body(s,a[1],x+0.22,2.4,2.4,0.4,15,INK,true); body(s,a[2],x+0.22,2.9,2.4,2.0,14);
+    mono(s,a[3],x+0.18,5.1,2.44,INK,LIME,10);
+    if(i<3) arrow(s,x+2.78,3.3); });
+  card(s,0.6,6.0,12.1,0.62,WHITE); s.addText("Calibrate once while sitting up straight, then it tracks your posture all day.",{x:0.6,y:6.0,w:12.1,h:0.62,fontFace:B,bold:true,fontSize:16,color:INK,align:"center",valign:"middle",margin:0});
+}
+// 5 hardware
+{ const s=base(5);
+  title(s,"What the hardware senses",9.5); tf(s);
+  body(s,"Hardware teammate: [TEAM TO FILL: name]",0.6,1.3,8,0.4,15,MUTED,true);
+  card(s,0.6,1.85,5.9,3.85,LIMET);
+  head(s,"The prototype today",0.9,2.05,5.3,24);
+  body(s,"A laptop. The webcam is the eyes, the screen is the face with a color ring, and the speaker is the voice. The posture reading runs right in Chrome.",0.9,2.65,5.3,2.2,17);
+  mono(s,"INPUT: webcam · MediaPipe Pose · 1 person",0.9,4.95,4.4);
+  [["Device sensors","[TEAM TO FILL] what they measure"],["Board and power","[TEAM TO FILL] board, Wi-Fi, battery or USB"]].forEach((b,i)=>{ const y=1.85+i*2.0; dcard(s,6.9,y,5.8,1.85);
+    head(s,b[0],7.15,y+0.18,5.3,22); body(s,b[1],7.15,y+0.8,5.3,0.9,15); });
+  dcard(s,0.6,5.95,12.1,0.7); body(s,"Photo of the device: [TEAM TO FILL]",0.9,6.16,11.5,0.35,15,INK,true);
+}
+// 6 software
+{ const s=base(6);
+  title(s,"The software flow",9.5); chip(s,"Built by Robin",10.3,0.5,2.4,LIME,13,INK);
+  const bx=[["GrokBalls","The desktop companion. It senses your posture, shows its face and talks with you.",LIMET,"device"],["Node server","The hub. It serves the page, holds the keys, streams events and routes jobs.",WHITE,"server"],["Voice agent","Listens while you hold space, speaks replies, and hands jobs on.",SKYT,"voice"],["Grok Bot","Does the real work and sends the answer back to GrokBalls.",CORT,"grok bot"]];
+  bx.forEach((b,i)=>{ const x=0.6+i*3.12; card(s,x,1.55,2.8,3.75,b[2]);
+    mono(s,"STEP 0"+(i+1)+" · "+b[3],x+0.2,1.75,2.4,INK,LIME,10);
+    head(s,b[0],x+0.22,2.3,2.4,24); body(s,b[1],x+0.22,2.95,2.4,2.2,15);
+    if(i<3) arrow(s,x+2.78,3.2); });
+  card(s,0.6,5.6,12.1,0.95,WHITE); s.addText("One command starts it all. The answer travels back and GrokBalls says it out loud.",{x:0.6,y:5.6,w:12.1,h:0.95,fontFace:B,bold:true,fontSize:17,color:INK,align:"center",valign:"middle",margin:0});
+}
+// 7 demo
+{ const s=base(7);
+  title(s,"Live demo: watch it nudge.",9.5); tf(s);
+  dcard(s,0.6,1.55,7.2,4.15);
+  s.addText("[TEAM TO FILL]\nScreenshot of the app page, or the live demo on the device",{x:0.9,y:1.55,w:6.6,h:4.15,fontFace:B,bold:true,fontSize:19,color:INK,align:"center",valign:"middle",margin:0});
+  const st=[["Calibrate","Sit up straight, press Calibrate, 3 second countdown.","STATUS: CALIBRATING · 3s",SKYT],["Slouch","3 seconds under score 75: ring turns red, it speaks.","STATUS: ALERT · posture 62",CORT],["Ask","Hold space, ask for a real job. It reads the answer.","STATUS: THINKING · task sent",LILT]];
+  st.forEach((a,i)=>{ const y=1.55+i*1.42; card(s,8.15,y,4.55,1.28,a[3]);
+    head(s,(i+1)+"  "+a[0],8.35,y+0.1,4.1,19); body(s,a[1],8.35,y+0.5,4.1,0.4,12); mono(s,a[2],8.35,y+0.88,3.0,INK,LIME,9); });
+  card(s,0.6,5.95,12.1,0.72,CORAL); s.addText("BACKUP: pre-recorded video clip [TEAM TO FILL: file name and where it is saved]. Play it if the live demo fails.",{x:0.85,y:5.95,w:11.6,h:0.72,fontFace:B,bold:true,fontSize:14,color:WHITE,valign:"middle",margin:0});
+}
+// 8 why
+{ const s=base(8);
+  title(s,"Why give a Bot a body? Software gets ignored.");
+  card(s,0.6,1.6,3.9,4.35,WHITE); head(s,"Phone or app alert",0.9,1.8,3.4,22);
+  ["Lives on the screen you are stuck on","Easy to swipe away","One-way ping"].forEach((t,i)=>{ s.addText("✕",{x:0.9,y:2.5+i*1.0,w:0.3,h:0.4,fontFace:B,bold:true,fontSize:16,color:CORAL,margin:0}); body(s,t,1.25,2.5+i*1.0,3.0,0.9,16); });
+  card(s,4.75,1.6,3.85,4.35,WHITE); img(s,R+"expressions_8.jpg",4.95,1.8,3.45,3.45);
+  s.addText("8 expressions · 5 app states",{x:4.75,y:5.35,w:3.85,h:0.4,fontFace:M,fontSize:11,color:INK,align:"center",margin:0});
+  card(s,8.85,1.6,3.85,4.35,LIMET); head(s,"GrokBalls",9.15,1.8,3.4,22);
+  ["Sits in your line of sight","Has a face, easy to like","A real Grok Bot you can talk back to"].forEach((t,i)=>{ s.addText("✓",{x:9.15,y:2.5+i*1.0,w:0.3,h:0.4,fontFace:B,bold:true,fontSize:16,color:INK,margin:0}); body(s,t,9.5,2.5+i*1.0,3.0,0.9,16); });
+  body(s,"Proof point: [TEAM TO FILL: user quote or test result]",0.6,6.25,12.1,0.4,14,INK,true);
+}
+// 9 next
+{ const s=base(9);
+  title(s,"Where it goes next.");
+  const st=[["More jobs","Food ordering, errands and meeting notes, through Grok Bot.",WHITE],["More care","Eye breaks and phone-distraction alerts.",LIMET],["Every desk","Home offices, teams and classrooms, one buddy each.",LILT]];
+  st.forEach((a,i)=>{ const y=1.55+i*1.55; card(s,0.6,y,6.6,1.38,a[2]); head(s,a[0],0.9,y+0.15,6.0,22); body(s,a[1],0.9,y+0.68,6.0,0.6,16); });
+  card(s,7.55,1.55,5.15,4.5,WHITE,0.25); img(s,R+"packaging_box.jpg",7.75,1.75,4.75,3.56);
+  body(s,"Ready for the shelf: the GrokBalls box.",7.75,5.45,4.75,0.4,14,INK,true);
+  body(s,"Healthy habits, delivered by a friend that has a real Grok Bot behind its face.",0.6,6.3,12.1,0.4,16,INK,true);
+}
+// 10 close
+{ const s=base(10);
+  img(s,L+"grokballs-logo-stacked.png",0.9,0.7,4.2,2.7);
+  s.addText("Thank you!",{x:0.6,y:3.6,w:6.5,h:1.0,fontFace:H,bold:true,fontSize:54,color:INK,margin:0});
+  body(s,"Your desk buddy that has your back.",0.6,4.65,6.5,0.5,22,INK,true);
+  chip(s,"Powered by Grok Bot",0.6,5.35,2.8,LIME,14,INK);
+  body(s,"Questions? [TEAM NAME] · [TEAM TO FILL: contacts and repo link]",0.6,6.0,6.6,0.4,13,INK,true);
+  card(s,7.6,0.55,5.15,6.1,LILT,0.3); img(s,R+"peek_hero.jpg",7.85,0.95,4.65,4.65);
+  s.addText("PEEK · the curious & expressive sidekick",{x:7.85,y:5.85,w:4.65,h:0.4,fontFace:M,fontSize:12,color:INK,align:"center",margin:0});
+}
+pres.writeFile({fileName:"/workspace/slides/grokballs-v6/GrokBalls_Pitch_v6.pptx"}).then(()=>console.log("ok"));
