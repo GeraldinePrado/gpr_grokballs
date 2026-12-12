@@ -6,7 +6,9 @@ Tagline: *Your desk buddy that has your back.*
 
 ## Current version
 
-**Deck v9 is the current pitch deck.** Drive folder for v9 (Google Slides, PDF, PPTX and script): https://drive.google.com/drive/folders/1-oRUd1GUoSy1jwCQ3v_VQK2IinAG_ULE
+**Deck v10 is the current pitch deck.** Drive folder for v10 (Google Slides, PDF, PPTX and script): https://drive.google.com/drive/folders/1sk9Iw53ApXYi5plDP0ShVUi5s67rLpcx
+
+Previous version, deck v9: https://drive.google.com/drive/folders/1-oRUd1GUoSy1jwCQ3v_VQK2IinAG_ULE
 
 Versions are numbered v1, v2, v3 and so on. Older versions stay in place so every step can be traced.
 
@@ -29,11 +31,11 @@ Webhook URLs and keys are never stored in this repo. Keep them in the device con
 | [brand/v1](brand/v1), [brand/v2](brand/v2) | Brand books v1 and v2 (PDF and Markdown) and the v1 and v2 deck templates |
 | [brand/v3](brand/v3) | Brand book v3 (PDF), v3 logo pack (SVG, PNG and zip), Pebble and Peek concept renders |
 | [brand/v03_kit](brand/v03_kit) | Official v03 brand kit: Pebble primary, Peek secondary, primary light and dark lockups, ink wordmark, official wordmark PNG, slide asset kit notes |
-| [deck/v1](deck/v1) to [deck/v9](deck/v9) | Pitch deck by version: PPTX, PDF and the build script `build_deck_vN.js` (plus script data JSON where it exists) |
-| [script](script) | 4-minute pitch scripts v3, v4, v5, v6, v7 and v9 |
+| [deck/v1](deck/v1) to [deck/v10](deck/v10) | Pitch deck by version: PPTX, PDF and the build script `build_deck_vN.js` (plus script data JSON where it exists) |
+| [script](script) | 4-minute pitch scripts v3, v4, v5, v6, v7, v9 and v10 |
 | [previews](previews) | Contact sheets, covers and slide previews per deck version, brand book covers, app UI screenshots, logo sheet v3, landing page v1 previews |
 | [hero](hero) | Hero v3 concepts A to D and the A2 alternate |
-| landing | Landing page v1 (self-contained HTML plus the v1 source and assets), if included |
+| [landing](landing) | Landing page v1 (self-contained HTML plus the v1 source and assets). The landing page was dropped after v1 and gets no further versions. |
 
 ## Deck versions
 
@@ -47,9 +49,10 @@ Webhook URLs and keys are never stored in this repo. Keep them in the device con
 | v6 | 10 | Brand v3 look: Fredoka and DM Sans type, Pebble concept renders. Script v6. |
 | v7 | 11 | 11 slides with a new app features slide. Official v03 kit: Pebble as main character, Peek as sidekick, Notice / Nudge / Cheer brought back. Software flow shown as the four steps GrokBalls, Node server, voice agent, Grok Bot. Middle dot footers. Script v7. |
 | v8 | 11 | Content and visuals updated from Robin's newer pushes, using the official wordmark. Footers still read "GrokBalls v7". No separate script v8. |
-| **v9 (current)** | 11 | Same content as v8 (no new repo pushes since 2:00 PM Bangkok); footers corrected to "GrokBalls v9". PDF, PPTX and Google Slides all come from the same build. Script v9. |
+| v9 | 11 | Same content as v8 (no new repo pushes since 2:00 PM Bangkok); footers corrected to "GrokBalls v9". PDF, PPTX and Google Slides all come from the same build. Script v9. |
+| **v10 (current)** | 11 | Team roles added: Mathieu, Software and Hardware Dev; Robin, Frontend / Data; Geraldine, UI Designer / Product Design. Slide 5 is now Mathieu's hardware design: an ESP32-S3 sphere (115 mm) with an OV2640 camera, 4 MEMS microphones, a round 1.75 inch AMOLED face, a Hall sensor, a stepper head pan, an 8 LED ring and a 1600 mAh battery, marked design only, not built; today's demo still runs on a laptop. Slide 9 image fixed to the Pebble expressions render, and slide 10 packaging image fixed to the concept render with the official wordmark. Footers say "GrokBalls v10". Script v10. |
 
-Still open in v9: team name, names and roles, hardware teammate, sensors, board, device photo and backup clip.
+Still open in v10: backup demo clip, proof point on slide 9, and contacts and repo link on the closing slide.
 
 ## Brand versions
 
