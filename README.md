@@ -8,8 +8,7 @@ Tagline: *Your desk buddy that has your back.*
 
 **Deck v14 is the current pitch deck.** It is the 3-slide recap (the v13 thank-you slide removed, its open source line, team and repo link moved to slide 1) that follows the hardware video by Mathieu and the software demo video by Robin, for a presentation under 2 minutes 30 seconds. Drive folder for v14 (Google Slides, PDF, PPTX and script): https://drive.google.com/drive/folders/1_P872e752gZraHaxOdOgp7X324BOPmTE
 
-Previous version, deck v13: https://drive.google.com/drive/folders/1fkoDvJ0_556X-0DzA5bwT64Cq7oIpz33 It is a 4-slide recap that follows the hardware video by Mathieu and the software demo video by Robin, for a presentation under 2 minutes 30 seconds. Drive folder for v13 (Google Slides, PDF, PPTX and script): https://drive.google.com/drive/folders/1fkoDvJ0_556X-0DzA5bwT64Cq7oIpz33
-
+Previous version, deck v13: https://drive.google.com/drive/folders/1fkoDvJ0_556X-0DzA5bwT64Cq7oIpz33
 
 Deck v10: https://drive.google.com/drive/folders/1sk9Iw53ApXYi5plDP0ShVUi5s67rLpcx
 
