@@ -1,0 +1,1391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desk Robot</title>
+<style>
+  /* ===== Base dark UI ===== */
+  :root { --bg:#0e1116; --panel:#161b22; --line:#2a313c; --text:#e6edf3; --muted:#8b949e;
+          --idle:#5b8cff; --listen:#3fd47a; --think:#ffb020; --speak:#29d3e8; --alert:#ff4d4f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  header { padding:14px 20px; display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; }
+  header .sub { color:var(--muted); }
+  main { display:grid; grid-template-columns: 1fr 1.3fr 1fr; gap:16px; padding:16px 20px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; min-height:460px; display:flex; flex-direction:column; }
+  .panel h2 { margin:0 0 10px; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  #msg { margin:0 20px; padding:10px 14px; border-radius:10px; background:#3a1d1f; color:#ffb3b3; display:none; }
+
+  /* ===== Robot panel ===== */
+  #robotWrap { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; }
+  #robotSvg { width:100%; max-width:320px; }
+  #led { fill:none; stroke-width:8; transition:stroke .3s; transform-box:fill-box; transform-origin:center; }
+  .st-idle #led { stroke:var(--idle); opacity:.8; }
+  .st-listening #led { stroke:var(--listen); animation:pulse 1s ease-in-out infinite; }
+  .st-thinking #led { stroke:var(--think); stroke-dasharray:40 18; animation:spin 1.2s linear infinite; }
+  .st-speaking #led { stroke:var(--speak); animation:pulse .6s ease-in-out infinite; }
+  .st-alert #led { stroke:var(--alert); animation:pulse .5s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #stateLabel { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.1em; }
+  #bubble { min-height:48px; max-width:100%; background:#0b0f14; border:1px solid var(--line); border-radius:12px; padding:10px 12px; text-align:center; opacity:0; transition:opacity .3s; }
+  #bubble.show { opacity:1; }
+
+  /* glow ring: color comes from --ring, set by the ui-extras script */
+  #robotSvg { overflow:visible; }
+  body { --ring:#5b8cff; }
+  #led { stroke:var(--ring) !important; }
+  #glow { fill:none; stroke:var(--ring); stroke-width:14; filter:blur(9px); opacity:.55; transition:stroke .4s; animation:glowp 2.6s ease-in-out infinite; }
+  body[data-ring="speaking"] #glow { opacity:.95; stroke-width:20; animation-duration:.7s; }
+  body[data-ring="alert"] #glow { animation-duration:.8s; }
+  body[data-ring="listening"] #glow { animation-duration:1.4s; }
+  body[data-ring="busy"] #glow { animation-duration:1.6s; }
+  @keyframes glowp { 0%,100% { opacity:.25; } 50% { opacity:.8; } }
+  body[data-ring="speaking"] #glow { animation-name:glowps; }
+  @keyframes glowps { 0%,100% { opacity:.6; } 50% { opacity:1; } }
+  /* subtitles under the robot (the old #bubble stays in the DOM, hidden) */
+  #bubble { display:none; }
+  #subs { min-height:56px; max-width:100%; padding:6px 14px; font-size:18px; line-height:1.35; text-align:center; color:#fff; text-shadow:0 1px 6px rgba(0,0,0,.8); opacity:0; transition:opacity .6s ease; }
+  #subs.show { opacity:1; }
+  /* posture gauge + sparkline (injected by ui-extras; #score stays in the DOM, hidden) */
+  #score, #scoreLbl { display:none; }
+  #gaugeWrap { display:flex; align-items:center; gap:12px; margin-top:12px; }
+  #gauge { width:150px; flex:none; }
+  #gaugeVal { fill:none; stroke-width:14; stroke-linecap:round; transition:stroke-dashoffset .35s ease, stroke .35s; }
+  #gaugeNum { font:800 38px -apple-system,Segoe UI,Roboto,sans-serif; fill:var(--text); text-anchor:middle; }
+  #sparkBox { flex:1; min-width:0; }
+  #sparkBox small { color:var(--muted); font-size:11px; }
+  #spark { width:100%; height:56px; display:block; }
+  .lid { transform-box:fill-box; transform-origin:top; transform:scaleY(0); }
+  .lid.blink { animation:blink .18s ease-in-out; }
+  @keyframes blink { 0%,100% { transform:scaleY(0); } 50% { transform:scaleY(1); } }
+
+  /* ===== Camera panel ===== */
+  #camWrap { position:relative; width:100%; aspect-ratio:4/3; background:#000; border-radius:10px; overflow:hidden; }
+  #video, #overlay { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+  #countdown { position:absolute; inset:0; display:none; align-items:center; justify-content:center; font-size:96px; font-weight:700; color:#fff; text-shadow:0 0 20px #000; }
+  #camRow { display:flex; align-items:center; gap:16px; margin-top:12px; }
+  #score { font-size:56px; font-weight:800; min-width:110px; font-variant-numeric:tabular-nums; }
+  #scoreLbl { color:var(--muted); font-size:12px; }
+  #status { color:var(--muted); margin-top:4px; }
+  button { background:var(--idle); color:#fff; border:0; border-radius:10px; padding:10px 16px; font-weight:600; cursor:pointer; margin-left:auto; }
+  button:disabled { opacity:.5; cursor:default; }
+
+  /* ===== Task board ===== */
+  #tasks { display:flex; flex-direction:column; gap:10px; overflow:auto; }
+  #tasksEmpty { color:var(--muted); }
+  .card { border:1px solid var(--line); border-radius:10px; padding:10px; background:#0b0f14; }
+  .card .top { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .card .bot { font-weight:700; }
+  .chip { font-size:11px; padding:2px 8px; border-radius:99px; background:#2a313c; color:var(--text); }
+  .chip.done { background:#1d3b2a; color:var(--listen); }
+  .chip.working, .chip.queued { background:#3b3016; color:var(--think); }
+  .chip.error, .chip.failed { background:#3a1d1f; color:var(--alert); }
+  .badge { font-size:11px; padding:2px 8px; border-radius:99px; border:1px solid var(--muted); color:var(--muted); }
+  .avatar { width:26px; height:26px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; color:#fff; flex:none; box-shadow:0 0 0 2px rgba(255,255,255,.12); }
+  .card .timer { margin-left:auto; font-variant-numeric:tabular-nums; color:var(--muted); font-size:12px; }
+  .steps { display:flex; gap:4px; margin-top:8px; }
+  .step { flex:1; font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding-top:6px; border-top:3px solid #2a313c; border-radius:2px; }
+  .step.on { border-top-color:var(--listen); color:var(--text); }
+  .step.cur { border-top-color:#a855f7; animation:pulse 1.1s ease-in-out infinite; }
+  .step.err { border-top-color:var(--alert); color:var(--alert); }
+  .steps[hidden], .card .timer[hidden] { display:none; }
+  .card .task { color:var(--muted); font-size:12px; margin-top:4px; }
+  .card .answer { margin-top:6px; }
+
+  /* ===== Roadmap tiles ===== */
+  #roadmap { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; padding:0 20px 20px; }
+  .tile { border:1px dashed var(--line); border-radius:12px; padding:14px; color:var(--muted); opacity:.5; pointer-events:none; user-select:none; }
+  .tile b { display:block; color:var(--text); }
+  .tile span { font-size:11px; }
+  /* sitting timer + celebration */
+  #sitReadout { margin-left:auto; text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); }
+  #sitReadout #sitTimer { font-size:20px; font-weight:700; color:var(--text); display:block; }
+  #sitReadout #moveTimer { font-size:11px; display:block; }
+  #demoLbl { font-size:10px; padding:1px 6px; border-radius:99px; border:1px solid var(--think); color:var(--think); }
+  #robotWrap.happy #led { stroke:var(--listen) !important; filter:drop-shadow(0 0 18px var(--listen)); }
+  .confetti { position:fixed; top:-12px; width:9px; height:14px; z-index:9999; pointer-events:none; animation:confFall linear forwards; }
+  @keyframes confFall { to { transform:translateY(105vh) rotate(720deg); opacity:.2; } }
+</style>
+<style id="theme-v2">
+  /* ===== Layout v2: robot centrepiece, camera picture-in-picture, task board on the side, frosted glass ===== */
+  body { background:radial-gradient(1100px 700px at 35% 0%, #1b2347 0%, #0c101c 55%, #070911 100%) fixed; min-height:100vh; }
+  header { background:rgba(255,255,255,.03); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border-bottom:1px solid rgba(255,255,255,.08); }
+  .panel { background:rgba(26,32,50,.50); backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%); border:1px solid rgba(255,255,255,.10); border-radius:20px; box-shadow:0 12px 44px rgba(0,0,0,.38); }
+  .card { background:rgba(8,11,20,.50); border-color:rgba(255,255,255,.09); }
+  .tile { background:rgba(255,255,255,.02); border-color:rgba(255,255,255,.14); }
+  button { background:linear-gradient(135deg,#5b8cff,#7a6cff); box-shadow:0 4px 14px rgba(91,140,255,.35); }
+  main { position:relative; grid-template-columns:minmax(0,1fr) 360px; grid-template-rows:clamp(560px, calc(100vh - 150px), 720px); }
+  main > section:nth-child(1) { grid-column:1; grid-row:1; min-height:0; padding-left:460px; overflow:hidden; }
+  main > section:nth-child(3) { grid-column:2; grid-row:1; min-height:0; overflow:hidden; }
+  #tasks { flex:1; min-height:0; }
+  #robotWrap { gap:6px; }
+  #robotWrap { min-height:0; }
+  #robotSvg { flex:1 1 0; min-height:0; width:100%; max-width:620px; height:0; }
+  main > section:nth-child(1) > h2 { position:absolute; left:474px; top:14px; margin:0; }
+  /* camera = small picture-in-picture in the bottom-left corner of the robot stage */
+  main > section:nth-child(2) { grid-column:1; grid-row:1; align-self:end; justify-self:start; width:434px; min-height:0; margin:14px; padding:10px; z-index:2; background:rgba(14,18,30,.62); border-radius:16px; }
+  main > section:nth-child(2) > h2 { display:none; }
+  #camWrap { border-radius:10px; }
+  #gaugeWrap { margin-top:8px; gap:8px; }
+  #gauge { width:104px; }
+  #sparkBox small { display:block; }
+  #camRow { flex-wrap:wrap; gap:6px 10px; margin-top:6px; }
+  #sitReadout { margin-left:0; text-align:left; }
+  #sitReadout #sitTimer { font-size:16px; }
+  #camRow button { padding:8px 12px; }
+  #status { margin-top:6px; font-size:12px; }
+  @media (max-width:1100px) {
+    main { grid-template-columns:1fr; grid-template-rows:auto; }
+    main > section:nth-child(1), main > section:nth-child(2), main > section:nth-child(3) { grid-column:1; grid-row:auto; }
+    main > section:nth-child(1) { padding-left:14px; min-height:520px; }
+    main > section:nth-child(2) { width:auto; margin:0; justify-self:stretch; }
+    main > section:nth-child(3) { min-height:240px; }
+  }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style id="brand-theme">
+  /* ===== GrokBalls brand restyle: Ink #101114, Cloud #F7F6F2, Spark #C8F542, Coral #FF6B4A, Sky #5CCBFF, Lilac #A99BFF ===== */
+  :root { --ink:#101114; --cloud:#F7F6F2; --spark:#C8F542; --coral:#FF6B4A; --sky:#5CCBFF; --lilac:#A99BFF;
+          --bg:#F7F6F2; --panel:#fff; --line:rgba(16,17,20,.12); --text:#101114; --muted:#6a6d75;
+          --idle:#5CCBFF; --listen:#C8F542; --think:#A99BFF; --speak:#C8F542; --alert:#FF6B4A;
+          --shadow:0 10px 30px rgba(16,17,20,.08), 0 2px 6px rgba(16,17,20,.05); --glow2:#5CCBFF; }
+  body[data-ring="idle"] { --glow2:#5CCBFF; }
+  body[data-ring="listening"] { --glow2:#C8F542; }
+  body[data-ring="busy"] { --glow2:#A99BFF; }
+  body[data-ring="speaking"] { --glow2:#C8F542; }
+  body[data-ring="alert"] { --glow2:#FF6B4A; }
+  body.approved-flash { --glow2:#C8F542; }
+  body { font-family:"DM Sans",-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink);
+         background:radial-gradient(900px 520px at 8% -8%, rgba(200,245,66,.28), transparent 60%), radial-gradient(900px 560px at 100% 0%, rgba(169,155,255,.26), transparent 60%), radial-gradient(700px 500px at 50% 110%, rgba(92,203,255,.18), transparent 60%), #F7F6F2 fixed; }
+  header { background:rgba(255,255,255,.7); border-bottom:1px solid rgba(16,17,20,.07); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); padding:12px 24px; flex-wrap:wrap; }
+  header h1, header .sub { display:none; }
+  #brandLogo { display:flex; align-items:center; gap:10px; }
+  #brandLogo svg { width:40px; height:38px; flex:none; }
+  #brandWord { position:relative; font-family:Fredoka,"DM Sans",sans-serif; font-weight:700; font-size:26px; line-height:1; letter-spacing:-.01em; z-index:0; padding:0 4px; }
+  #brandWord::before { content:""; position:absolute; left:-2px; right:-2px; bottom:1px; height:.52em; background:var(--spark); border-radius:6px; transform:rotate(-1.5deg); z-index:-1; }
+  #brandTag { font-size:13px; color:var(--muted); margin-left:6px; max-width:180px; line-height:1.2; }
+  #brandChips { display:flex; gap:8px; margin:0 auto 0 14px; flex-wrap:wrap; }
+  #brandChips span { font-family:Fredoka,"DM Sans",sans-serif; font-weight:600; font-size:13px; padding:6px 14px; border-radius:99px; color:var(--ink); box-shadow:0 2px 0 rgba(16,17,20,.12); }
+  #brandChips .c-focus { background:var(--spark); } #brandChips .c-create { background:var(--coral); color:#fff; }
+  #brandChips .c-org { background:var(--sky); } #brandChips .c-keep { background:var(--lilac); }
+  header select, header input[type=text], header input:not([type]) { font:inherit; font-size:13px; border:1.5px solid rgba(16,17,20,.15); border-radius:99px; padding:7px 12px; background:#fff; color:var(--ink); }
+  #msg { background:#FFE6DF; color:#9c2d12; border-radius:16px; margin-top:10px; }
+  .panel { background:rgba(255,255,255,.82); border:1.5px solid rgba(16,17,20,.06); border-radius:24px; box-shadow:var(--shadow); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+  main > section:nth-child(1) { background:linear-gradient(160deg, rgba(200,245,66,.30), rgba(255,255,255,.85) 62%); }
+  main > section:nth-child(2) { background:rgba(255,255,255,.92); border-radius:20px; }
+  main > section:nth-child(3) { background:linear-gradient(180deg, rgba(169,155,255,.26), rgba(255,255,255,.85) 55%); }
+  .panel h2 { font-family:Fredoka,"DM Sans",sans-serif; font-weight:600; font-size:17px; letter-spacing:0; text-transform:none; color:var(--ink); }
+  button { background:var(--spark); color:var(--ink); font-family:Fredoka,"DM Sans",sans-serif; font-weight:600; border-radius:99px; box-shadow:0 3px 0 rgba(16,17,20,.85); border:1.5px solid var(--ink); transition:transform .12s; }
+  button:hover:not(:disabled) { transform:translateY(-1px); }
+  button:active:not(:disabled) { transform:translateY(2px); box-shadow:0 1px 0 rgba(16,17,20,.85); }
+  header button { margin-left:0; }
+  button:disabled { background:#e9e7df; color:#8a8c92; box-shadow:none; border-color:transparent; }
+  #status { color:var(--muted); }
+  #stateLabel { background:#fff; color:var(--ink); font-family:Fredoka,"DM Sans",sans-serif; font-weight:600; font-size:12px; letter-spacing:.08em; padding:4px 14px; border-radius:99px; box-shadow:0 2px 6px rgba(16,17,20,.08); }
+  #subs { color:var(--ink); text-shadow:none; font-weight:500; }
+  #subs.show { background:#fff; border-radius:20px; box-shadow:var(--shadow); padding:10px 18px; }
+  #camWrap { border-radius:16px; border:3px solid #fff; box-shadow:0 4px 14px rgba(16,17,20,.12); }
+  #sitReadout #sitTimer { color:var(--ink); font-family:Fredoka,"DM Sans",sans-serif; }
+  #demoLbl { border-color:var(--lilac); color:#5b4bd6; }
+  #gauge path:first-child { stroke:#E9E7DF; }
+  #gaugeNum { font-family:Fredoka,"DM Sans",sans-serif; font-weight:700; fill:var(--ink); }
+  #gauge text:not(#gaugeNum) { fill:var(--muted); }
+  #spark line { stroke:rgba(16,17,20,.18); }
+  #gaugeVal[style*="63, 212, 122"] { stroke:#C8F542 !important; }
+  #gaugeVal[style*="255, 176, 32"] { stroke:#5CCBFF !important; }
+  #gaugeVal[style*="255, 77, 79"] { stroke:#FF6B4A !important; }
+  #sparkLine[stroke="#3fd47a"] { stroke:#9bc81f; } #sparkLine[stroke="#ffb020"] { stroke:#5CCBFF; } #sparkLine[stroke="#ff4d4f"] { stroke:#FF6B4A; }
+  #tasksEmpty { color:var(--muted); }
+  .card { background:#fff; border:1.5px solid rgba(16,17,20,.07); border-radius:20px; box-shadow:0 6px 18px rgba(16,17,20,.06); padding:12px; }
+  .card .bot { font-family:Fredoka,"DM Sans",sans-serif; font-weight:600; }
+  .card .task { color:var(--muted); } .card .timer { color:var(--muted); }
+  .avatar { box-shadow:0 0 0 3px #fff, 0 2px 6px rgba(16,17,20,.15); font-family:Fredoka,"DM Sans",sans-serif; }
+  .chip { background:rgba(16,17,20,.07); color:var(--ink); font-weight:700; }
+  .chip.done { background:var(--spark); color:var(--ink); }
+  .chip.working, .chip.queued { background:#E4DFFF; color:#4a3bb8; }
+  .chip.error, .chip.failed { background:#FFDDD4; color:#a8321a; }
+  .badge { color:var(--muted); border-color:rgba(16,17,20,.2); }
+  .step { border-top-color:#E9E7DF; color:var(--muted); }
+  .step.on { border-top-color:var(--spark); color:var(--ink); }
+  .step.cur { border-top-color:var(--lilac); }
+  .step.err { border-top-color:var(--coral); color:#a8321a; }
+  body .approval.waiting { color:#9a5a00; }
+  body .approval .stamp.ok { color:var(--ink); background:var(--spark); border-color:var(--ink); box-shadow:none; }
+  body .approval .stamp.no { color:#fff; background:var(--coral); border-color:var(--ink); box-shadow:none; }
+  #gestureHint { background:rgba(16,17,20,.75); }
+  .tile { background:rgba(255,255,255,.6); border:1.5px dashed rgba(16,17,20,.2); border-radius:20px; color:var(--muted); opacity:.75; }
+  .tile b { font-family:Fredoka,"DM Sans",sans-serif; color:var(--ink); }
+  #roadmap .tile:nth-child(1) { background:rgba(200,245,66,.22); } #roadmap .tile:nth-child(2) { background:rgba(255,107,74,.12); }
+  #roadmap .tile:nth-child(3) { background:rgba(92,203,255,.18); } #roadmap .tile:nth-child(4) { background:rgba(169,155,255,.2); }
+  /* ----- the Pebble ----- */
+  #robotSvg { filter:drop-shadow(0 14px 18px rgba(16,17,20,.10)); }
+  #led, #pupilL, #pupilR, #lidL, #lidR { display:none; }
+  #robotSvg #glow { fill:var(--glow2); stroke:none; filter:blur(13px); opacity:.7; transition:fill .4s; }
+  #halo { fill:var(--glow2); opacity:.16; filter:blur(26px); transition:fill .4s; animation:haloP 3s ease-in-out infinite; }
+  body[data-ring="speaking"] #halo, body[data-ring="alert"] #halo { animation-duration:.8s; }
+  @keyframes haloP { 0%,100% { opacity:.10; } 50% { opacity:.26; } }
+  #faceEyes .f { transform-box:fill-box; transform-origin:center; animation:facein .28s ease-out; }
+  @keyframes facein { from { opacity:0; transform:scale(.8); } to { opacity:1; transform:scale(1); } }
+  #eyeBlink { transform-box:fill-box; transform-origin:center; }
+  #eyeBlink.blinking { animation:eyeblink .18s ease-in-out; }
+  @keyframes eyeblink { 0%,100% { transform:scaleY(1); } 50% { transform:scaleY(.08); } }
+  #eyeLook { transition:transform .06s linear; }
+  .eg { filter:drop-shadow(0 0 5px rgba(255,255,255,.85)); }
+  .zz { animation:zfloat 2.4s ease-in-out infinite; } .zz2 { animation-delay:1.1s; }
+  @keyframes zfloat { 0%,100% { transform:translateY(0); opacity:.55; } 50% { transform:translateY(-5px); opacity:1; } }
+  .nl { animation:nlines .5s ease-in-out infinite; } @keyframes nlines { 0%,100% { opacity:.4; } 50% { opacity:1; } }
+  #robotSvg[data-face="nudge"] { animation:nshake .5s ease-in-out 2; }
+  @keyframes nshake { 0%,100% { transform:translateX(0); } 25% { transform:translateX(-4px); } 75% { transform:translateX(4px); } }
+  /* voice picker + clone dialog, brand look */
+  header .vp { margin-left:0; } 
+  header .vp select, header .vp button { background:#fff; color:var(--ink); border:1.5px solid rgba(16,17,20,.18); border-radius:99px; padding:6px 14px; font-family:"DM Sans",sans-serif; }
+  header .vp button { background:var(--sky); border-color:var(--ink); font-family:Fredoka,"DM Sans",sans-serif; font-weight:600; box-shadow:0 2px 0 rgba(16,17,20,.85); }
+  header .vp small { color:var(--muted); }
+  body #cloneOv { background:rgba(16,17,20,.45); }
+  body #cloneBox { background:#fff; color:var(--ink); border:1.5px solid rgba(16,17,20,.08); border-radius:24px; box-shadow:var(--shadow); }
+  body #cloneBox h2 { font-family:Fredoka,"DM Sans",sans-serif; color:var(--ink); }
+  body #cloneBox p.sc { color:var(--ink); }
+</style>
+<script type="module" id="brand-faces">
+/* GrokBalls: header logo + Pebble expressions. Reads state only (classes, data-ring, #status). No app logic. */
+const $b = (id) => document.getElementById(id);
+const hdr = document.querySelector("header");
+if (hdr) {
+  const logo = document.createElement("div"); logo.id = "brandLogo";
+  logo.innerHTML = '<svg viewBox="0 0 40 38" aria-hidden="true"><path d="M8 4 H32 C37 4 39 10 38 17 C37 27 29 35 22 36 Q20 36.5 18 36 C11 35 3 27 2 17 C1 10 3 4 8 4 Z" fill="#101114"/><rect x="12" y="12" width="5" height="12" rx="2.5" fill="#fff"/><rect x="23" y="12" width="5" height="12" rx="2.5" fill="#fff"/></svg><span id="brandWord">GrokBalls</span><span id="brandTag">Your desk buddy that has your back.</span>';
+  const chips = document.createElement("div"); chips.id = "brandChips";
+  chips.innerHTML = '<span class="c-focus">Focus</span><span class="c-create">Create</span><span class="c-org">Organize</span><span class="c-keep">Keep You Going</span>';
+  hdr.prepend(chips); hdr.prepend(logo);
+}
+document.title = "GrokBalls - your desk buddy";
+
+const W = "#fff";
+const pill = (x) => '<rect x="' + x + '" y="77" width="18" height="42" rx="9" fill="' + W + '"/>';
+const FACES = {
+  idle: '<g class="f eg">' + pill(86) + pill(136) + '</g>',
+  listening: '<g class="f eg" fill="none" stroke="' + W + '" stroke-width="8" stroke-linecap="round"><path d="M82 110 Q95 76 108 110"/><path d="M132 110 Q145 76 158 110"/></g>',
+  thinking: '<g class="f"><g class="eg">' + pill(86) + pill(136) + '</g><circle cx="164" cy="78" r="11" fill="#A99BFF"/><text x="164" y="84" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="16" fill="#fff">?</text></g>',
+  excited: '<g class="f eg" fill="' + W + '"><path d="M95 74 L100.5 92.5 L119 98 L100.5 103.5 L95 122 L89.5 103.5 L71 98 L89.5 92.5 Z"/><path d="M145 74 L150.5 92.5 L169 98 L150.5 103.5 L145 122 L139.5 103.5 L121 98 L139.5 92.5 Z"/></g>',
+  nudge: '<g class="f"><g class="eg">' + pill(86) + pill(136) + '</g><g class="nl" stroke="#FF6B4A" stroke-width="5" stroke-linecap="round" fill="none"><path d="M76 78 L66 73"/><path d="M76 98 L63 98"/><path d="M76 120 L66 125"/><path d="M164 78 L174 73"/><path d="M164 98 L177 98"/><path d="M164 120 L174 125"/></g></g>',
+  grateful: '<g class="f" fill="#FF6B4A"><path d="M95 118 C76 103 73 86 85 82 C91 80 95 84 95 88 C95 84 99 80 105 82 C117 86 114 103 95 118 Z"/><path d="M145 118 C126 103 123 86 135 82 C141 80 145 84 145 88 C145 84 149 80 155 82 C167 86 164 103 145 118 Z"/></g>',
+  rest: '<g class="f"><g class="eg" stroke="' + W + '" stroke-width="7" stroke-linecap="round"><path d="M84 102 H106"/><path d="M134 102 H156"/></g><text class="zz" x="158" y="86" font-family="Fredoka,sans-serif" font-weight="600" font-size="18" fill="#C8F542">z</text><text class="zz zz2" x="170" y="74" font-family="Fredoka,sans-serif" font-weight="600" font-size="13" fill="#C8F542">z</text></g>',
+  create: '<g class="f eg" fill="none" stroke="' + W + '" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M84 82 L106 99 L84 116"/><path d="M156 82 L134 99 L156 116"/></g>'
+};
+const svg = $b("robotSvg"), eyes = $b("faceEyes");
+let cur = "";
+function setFace(name) { if (!eyes || name === cur) return; cur = name; eyes.innerHTML = FACES[name]; svg.dataset.face = name; }
+setFace("idle");
+
+// eyes follow the head: the app moves the hidden #pupilL/#pupilR; copy that offset to the visible eyes
+const pl = $b("pupilL"), look = $b("eyeLook");
+setInterval(() => {
+  if (!pl || !look) return;
+  const dx = (parseFloat(pl.getAttribute("cx")) || 95) - 95, dy = (parseFloat(pl.getAttribute("cy")) || 100) - 100;
+  look.setAttribute("transform", "translate(" + (dx * 1.1).toFixed(2) + " " + (dy * 1.1).toFixed(2) + ")");
+}, 50);
+// blink: the app's blink loop toggles .blink on the hidden lids; mirror it on the visible eyes
+const lid = $b("lidL"), blinkG = $b("eyeBlink");
+if (lid && blinkG) new MutationObserver(() => {
+  if (lid.classList.contains("blink")) { blinkG.classList.remove("blinking"); void blinkG.getBoundingClientRect(); blinkG.classList.add("blinking"); }
+}).observe(lid, { attributes: true, attributeFilter: ["class"] });
+
+// expression from state
+let noPersonSince = null, createUntil = 0, flip = 0;
+const seenDone = new WeakSet();
+function tick() {
+  const now = Date.now();
+  const wrap = $b("robotWrap"), cls = wrap ? wrap.className : "";
+  const st = (cls.match(/st-(\w+)/) || [])[1] || "idle";
+  const ring = document.body.dataset.ring || "";
+  const status = ($b("status") || {}).textContent || "";
+  if (/no person visible/.test(status)) { if (noPersonSince == null) noPersonSince = now; } else noPersonSince = null;
+  let waiting = false;
+  document.querySelectorAll("#tasks .card").forEach((c) => {
+    if (c.querySelector(".approval.waiting")) waiting = true;
+    if (seenDone.has(c)) return;
+    const done = c.querySelector(".chip.done"), badge = c.querySelector(".badge");
+    if (!done) return;
+    seenDone.add(c);
+    if (/comms/i.test((c.querySelector(".bot") || {}).textContent || "") && !(badge && /card/i.test(badge.textContent))) createUntil = now + 6000;
+  });
+  let f = "idle";
+  if (st === "alert") f = "nudge";
+  else if (document.body.classList.contains("approved-flash") || (wrap && wrap.classList.contains("happy"))) f = "grateful";
+  else if (st === "listening") f = "listening";
+  else if (waiting || now < createUntil) f = "create";
+  else if (st === "speaking") f = (Math.floor(now / 1800) % 2) ? "listening" : "excited";
+  else if (st === "thinking" || ring === "busy") f = "thinking";
+  else if (noPersonSince != null && now - noPersonSince > 10000) f = "rest";
+  setFace(f);
+}
+setInterval(tick, 200);
+window.__brandFace = () => cur; window.__brandFaces = FACES; window.__svgSrc = svg.outerHTML;
+</script>
+</head>
+<body>
+<header><h1>Desk Robot</h1><span class="sub">posture coach + Grok Bot delegation (demo)</span></header>
+<div id="msg"></div>
+
+<main>
+  <!-- ===== 1. Robot panel ===== -->
+  <section class="panel">
+    <h2>Robot</h2>
+    <div id="robotWrap" class="st-idle">
+      <svg id="robotSvg" viewBox="0 0 240 260">
+        <defs>
+          <linearGradient id="pebbleG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ECEAE3"/></linearGradient>
+          <linearGradient id="screenG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1d22"/><stop offset="1" stop-color="#07080a"/></linearGradient>
+        </defs>
+        <circle id="halo" cx="120" cy="120" r="100"/>
+        <ellipse cx="120" cy="247" rx="64" ry="7" fill="#101114" opacity=".14"/>
+        <ellipse id="glow" cx="120" cy="246" rx="88" ry="15"/>
+        <circle id="led" cx="120" cy="100" r="88"/>
+        <!-- pebble body -->
+        <path d="M120 22 C160 22 186 52 200 100 C214 150 224 168 222 196 C220 222 196 234 160 234 H80 C44 234 20 222 18 196 C16 168 26 150 40 100 C54 52 80 22 120 22 Z" fill="url(#pebbleG)" stroke="#fff" stroke-width="3"/>
+        <!-- glossy face screen -->
+        <rect x="56" y="56" width="128" height="86" rx="38" fill="url(#screenG)"/>
+        <path d="M66 86 Q66 68 90 64 L124 64 Q86 74 66 110 Z" fill="#fff" opacity=".09"/>
+        <circle id="pupilL" cx="95" cy="100" r="8" fill="#111"/>
+        <circle id="pupilR" cx="145" cy="100" r="8" fill="#111"/>
+        <rect id="lidL" class="lid" x="76" y="82" width="38" height="36" rx="4" fill="#1b2029"/>
+        <rect id="lidR" class="lid" x="126" y="82" width="38" height="36" rx="4" fill="#1b2029"/>
+        <g id="eyeLook"><g id="eyeBlink"><g id="faceEyes"></g></g></g>
+      </svg>
+      <div id="stateLabel">idle</div>
+      <div id="bubble"></div>
+      <div id="subs" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ===== 2. Camera panel ===== -->
+  <section class="panel">
+    <h2>Camera</h2>
+    <div id="camWrap">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div id="countdown"></div>
+    </div>
+    <div id="camRow">
+      <div>
+        <div id="score">--</div>
+        <div id="scoreLbl">posture score</div>
+      </div>
+      <div id="sitReadout"><span id="sitTimer">sitting 00:00</span><span id="moveTimer"></span><span id="demoLbl" hidden>demo timers</span></div>
+      <button id="calibrateBtn" disabled>Calibrate</button>
+    </div>
+    <div id="status">loading model...</div>
+  </section>
+
+  <!-- ===== 3. Task board ===== -->
+  <section class="panel">
+    <h2>Tasks</h2>
+    <div id="tasks"><div id="tasksEmpty">No tasks yet.</div></div>
+  </section>
+</main>
+
+<!-- ===== Roadmap (display only) ===== -->
+<div id="roadmap">
+  <div class="tile"><b>Food ordering</b><span>Coming soon</span></div>
+  <div class="tile"><b>Errands</b><span>Coming soon</span></div>
+  <div class="tile"><b>Meeting notes</b><span>Coming soon</span></div>
+  <div class="tile"><b>Phone-distraction alerts</b><span>Coming soon</span></div>
+  <div class="tile"><b>Eye breaks</b><span>Coming soon</span></div>
+</div>
+
+<script type="module">
+import { FilesetResolver, PoseLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/vision_bundle.mjs";
+
+const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm";
+const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task";
+
+const $ = (id) => document.getElementById(id);
+function showMsg(text) { const m = $("msg"); m.textContent = text; m.style.display = "block"; }
+
+// ======================================================================
+// Robot: state (LED ring), speech bubble, eyes
+// ======================================================================
+const STATES = ["idle", "listening", "thinking", "speaking", "alert"];
+let robotState = "idle";
+let bubbleTimer = null;
+window.robot = {
+  setState(name) {
+    if (name === "posture alert" || name === "posture_alert") name = "alert";
+    if (!STATES.includes(name)) return;
+    robotState = name;
+    $("robotWrap").className = "st-" + name;
+    $("stateLabel").textContent = name === "alert" ? "posture alert" : name;
+  },
+  getState() { return robotState; },
+  say(text, ms = 6000) {
+    const b = $("bubble");
+    b.textContent = text;
+    b.classList.add("show");
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => b.classList.remove("show"), ms);
+  },
+};
+
+// Eyes: pupils follow the nose landmark. Video is mirrored, so mirror x too.
+const pupilL = $("pupilL"), pupilR = $("pupilR");
+let eyeX = 0, eyeY = 0;
+function lookAt(nx, ny) { // nx, ny in 0..1 video coords
+  const tx = ((1 - nx) - 0.5) * 2 * 8; // mirror horizontally
+  const ty = (ny - 0.5) * 2 * 7;
+  eyeX += (tx - eyeX) * 0.3; eyeY += (ty - eyeY) * 0.3;
+  pupilL.setAttribute("cx", 95 + eyeX); pupilL.setAttribute("cy", 100 + eyeY);
+  pupilR.setAttribute("cx", 145 + eyeX); pupilR.setAttribute("cy", 100 + eyeY);
+}
+
+// ======================================================================
+// Voice for nudges (F1: browser speechSynthesis, works offline).
+// F2 swaps this one function for the ElevenLabs voice.
+// ======================================================================
+window.speakNudge = function (text) {
+  window.robot.say(text);
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = 1.05;
+  u.onstart = () => window.robot.setState("speaking");
+  u.onend = u.onerror = () => window.robot.setState(postureAlert ? "alert" : "idle");
+  speechSynthesis.speak(u);
+};
+
+// ======================================================================
+// Task board: window.taskBoard.upsert({task_id, bot, status, answer, label})
+// ======================================================================
+const cards = new Map();
+function botInfo(bot, label) {
+  const b = String(bot || ""), l = String(label || "");
+  if (/research/i.test(b)) return { initials: "RG", color: "#3b82f6" };
+  if (/comms/i.test(b)) return { initials: "CG", color: "#f97316" };
+  if (/direct/i.test(b + " " + l)) return { initials: "G", color: "#14b8a6" };
+  if (/chief/i.test(b)) return { initials: "CH", color: "#a855f7" };
+  const w = b.trim().split(/\s+/).filter(Boolean);
+  return { initials: (w.map((x) => x[0]).join("").slice(0, 2) || "?").toUpperCase(), color: "#64748b" };
+}
+function tickTimer(el) {
+  const t = Math.max(0, Math.floor(((el._t1 ?? performance.now()) - el._t0) / 1000));
+  el.querySelector(".timer").textContent = String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
+}
+setInterval(() => { for (const el of cards.values()) if (el._t1 == null) tickTimer(el); }, 500);
+window.taskBoard = {
+  upsert(t) {
+    if (!t || !t.task_id) return;
+    $("tasksEmpty")?.remove();
+    let el = cards.get(t.task_id);
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "card";
+      el.innerHTML = '<div class="top"><span class="avatar"></span><span class="bot"></span><span class="chip"></span><span class="badge" hidden></span><span class="timer"></span></div><div class="steps"><span class="step">sent</span><span class="step">working</span><span class="step">done</span></div><div class="task"></div><div class="answer"></div>';
+      el._t0 = performance.now();
+      $("tasks").prepend(el);
+      cards.set(t.task_id, el);
+    }
+    const prev = el._data || {};
+    const d = el._data = { ...prev, ...t };
+    el.querySelector(".bot").textContent = d.bot || "pending";
+    const chip = el.querySelector(".chip");
+    chip.textContent = d.status || "queued";
+    chip.className = "chip " + String(d.status || "queued").toLowerCase();
+    const badge = el.querySelector(".badge");
+    badge.hidden = !d.label; badge.textContent = d.label || "";
+    el.querySelector(".task").textContent = d.task || "";
+    el.querySelector(".answer").textContent = d.answer || "";
+    // avatar, progress steps, timer
+    const info = botInfo(d.bot, d.label);
+    const av = el.querySelector(".avatar"); av.textContent = info.initials; av.style.background = info.color;
+    const st = String(d.status || "").toLowerCase();
+    const isErr = st === "error" || st === "failed";
+    const stage = isErr || st === "done" ? 3 : /^(routing|working|running|in_progress|processing)$/.test(st) ? 2 : 1;
+    el._stage = Math.max(el._stage || 0, stage);
+    const steps = el.querySelectorAll(".step");
+    steps.forEach((x, i) => { x.className = "step" + (i < el._stage ? " on" : "") + (i === el._stage - 1 && el._stage < 3 ? " cur" : ""); });
+    steps[2].textContent = isErr ? "error" : "done";
+    if (isErr) steps[2].classList.add("err");
+    const isCard = d.label === "card";
+    el.querySelector(".steps").hidden = isCard;
+    el.querySelector(".timer").hidden = isCard;
+    if ((st === "done" || isErr) && el._t1 == null) el._t1 = performance.now();
+    tickTimer(el);
+  },
+};
+// Live updates from server.js (used from F3 on). Harmless if no events arrive.
+try {
+  const es = new EventSource("/api/events");
+  es.addEventListener("task", (e) => { try { window.taskBoard.upsert(JSON.parse(e.data)); } catch {} });
+} catch {}
+
+// ======================================================================
+// Posture metric
+//   m         = mean(shoulderY - earY over visible sides) / shoulderWidth   (pixel units)
+//   tilt_deg  = |angle of the shoulder line| (0 = level)
+//   effective = m * (1 - min(tilt_deg / 30, 0.5))
+// Slouching forward drops the head toward the shoulders, so m shrinks;
+// a tilted shoulder line is penalised up to 50%.
+// ======================================================================
+const L = { NOSE: 0, L_EAR: 7, R_EAR: 8, L_SH: 11, R_SH: 12 };
+function computeMetric(lm, w, h) {
+  const P = (i) => ({ x: lm[i].x * w, y: lm[i].y * h, v: lm[i].visibility ?? 1 });
+  const ls = P(L.L_SH), rs = P(L.R_SH), le = P(L.L_EAR), re = P(L.R_EAR);
+  if (ls.v < 0.5 || rs.v < 0.5) return null;
+  const width = Math.hypot(ls.x - rs.x, ls.y - rs.y);
+  if (width < 20) return null;
+  const d = [];
+  if (le.v >= 0.5) d.push(ls.y - le.y);
+  if (re.v >= 0.5) d.push(rs.y - re.y);
+  if (!d.length) return null;
+  const m = d.reduce((a, b) => a + b, 0) / d.length / width;
+  let tilt = Math.abs(Math.atan2(rs.y - ls.y, rs.x - ls.x) * 180 / Math.PI);
+  if (tilt > 90) tilt = 180 - tilt;
+  return m * (1 - Math.min(tilt / 30, 0.5));
+}
+
+
+// ======================================================================
+// Stretch / movement pause: not a posture moment while a wrist is raised,
+// out wide, or near the face. Paused while true and for 3 s after.
+// ======================================================================
+const STRETCH_GRACE_MS = 3000;
+let stretchUntil = -Infinity, stretchNow = false;
+function isStretching(lm, w, h) {
+  if (!lm) return false;
+  const P = (i) => ({ x: lm[i].x * w, y: lm[i].y * h, v: lm[i].visibility ?? 1 });
+  const ls = P(11), rs = P(12), nose = P(0);
+  if (ls.v < 0.5 || rs.v < 0.5) return false;
+  const width = Math.hypot(ls.x - rs.x, ls.y - rs.y);
+  if (width < 20) return false;
+  const midX = (ls.x + rs.x) / 2, shY = (ls.y + rs.y) / 2;
+  for (const i of [15, 16]) {
+    if (!lm[i]) continue;
+    const wr = P(i);
+    if (wr.v < 0.5) continue;
+    if (wr.y < shY) return true;                                   // wrist above shoulder line
+    if (Math.abs(wr.x - midX) > 1.3 * width) return true;          // arm out wide
+    if (nose.v >= 0.5 && Math.hypot(wr.x - nose.x, wr.y - nose.y) < 0.6 * width) return true; // hand near face
+  }
+  return false;
+}
+
+// ======================================================================
+// Posture state: calibration, score, slouch timer, nudges
+// ======================================================================
+const SLOUCH_RATIO = 0.90;      // slouch = effective more than 10% below baseline (score < 75)
+const ZERO_RATIO = 0.60;        // score 0 at 40% below baseline
+const ALERT_AFTER_MS = 3000;    // nudge after 3 s with score below ALERT_SCORE
+const ALERT_SCORE = 75;         // score below this counts toward the nudge
+const NUDGE_GAP_MS = 30000;     // max one nudge per 30 s
+const NUDGES = [
+  "Hey, sit up tall for me.",
+  "Quick posture check. Shoulders back.",
+  "You're slouching. Lift your head a little.",
+  "Stretch up, you'll feel better.",
+];
+let baseline = null, calibrating = false, calibSamples = [];
+let effSmooth = null, score = null, slouchSince = null, lastNudge = -Infinity, nudgeIdx = 0;
+let postureAlert = false, lowSince = null;
+
+
+// ======================================================================
+// Session posture stats (since calibration). Stretch pause and no-person
+// time count as neither good nor slouching (they end a good streak).
+// ======================================================================
+const stats = { slouchCount: 0, bestGoodMs: 0, curGoodMs: 0, scoreSum: 0, scoreN: 0, trackedMs: 0, slouchMs: 0, lastT: null, lastSampleT: -Infinity, episodeCounted: false };
+function statsReset() { Object.assign(stats, { slouchCount: 0, bestGoodMs: 0, curGoodMs: 0, scoreSum: 0, scoreN: 0, trackedMs: 0, slouchMs: 0, lastT: null, lastSampleT: -Infinity, episodeCounted: false }); }
+function statsEndGood() { stats.bestGoodMs = Math.max(stats.bestGoodMs, stats.curGoodMs); stats.curGoodMs = 0; }
+function statsTick(kind, now) { // kind: "good" | "slouch" | "skip"
+  if (baseline == null) { stats.lastT = now; return; }
+  const dt = stats.lastT == null ? 0 : Math.min(Math.max(now - stats.lastT, 0), 1000);
+  stats.lastT = now;
+  if (kind === "skip") { statsEndGood(); return; }
+  stats.trackedMs += dt;
+  if (kind === "slouch") { stats.slouchMs += dt; statsEndGood(); }
+  else { stats.curGoodMs += dt; stats.bestGoodMs = Math.max(stats.bestGoodMs, stats.curGoodMs); }
+  if (score != null && now - stats.lastSampleT >= 1000) { stats.lastSampleT = now; stats.scoreSum += score; stats.scoreN++; }
+}
+function statsGet() {
+  return {
+    slouch_count: stats.slouchCount,
+    best_good_streak_seconds: Math.round(stats.bestGoodMs / 1000),
+    current_good_streak_seconds: Math.round(stats.curGoodMs / 1000),
+    avg_score: stats.scoreN ? Math.round(stats.scoreSum / stats.scoreN) : (score == null ? null : Math.round(score)),
+    minutes_tracked: Math.round(stats.trackedMs / 6000) / 10,
+    seconds_slouching_total: Math.round(stats.slouchMs / 1000),
+  };
+}
+window.posture = {
+  get() {
+    return {
+      score: score == null ? null : Math.round(score),
+      seconds_slouching: slouchSince ? Math.floor((performance.now() - slouchSince) / 1000) : 0,
+      calibrated: baseline != null,
+      ...statsGet(),
+    };
+  },
+};
+
+function setStatus(t) { $("status").textContent = t; }
+
+function updatePosture(eff, now) {
+  if (stretchNow) {
+    slouchSince = null; lowSince = null; stats.episodeCounted = false;
+    if (postureAlert) { postureAlert = false; if (robotState === "alert") window.robot.setState("idle"); }
+    statsTick("skip", now);
+    if (calibrating) return;
+    setStatus("stretch, nice");
+    return;
+  }
+  if (calibrating) { if (eff != null) calibSamples.push(eff); return; }
+  if (baseline == null) { stats.lastT = now; setStatus(eff == null ? "no person visible" : "press Calibrate while sitting up straight"); return; }
+  if (eff == null) { slouchSince = null; lowSince = null; stats.episodeCounted = false; statsTick("skip", now); setStatus("no person visible"); return; }
+
+  effSmooth = effSmooth == null ? eff : effSmooth + (eff - effSmooth) * 0.3;
+  const ratio = effSmooth / baseline;
+  const raw = ratio >= 1 ? 100 : Math.max(0, Math.min(100, (ratio - ZERO_RATIO) / (1 - ZERO_RATIO) * 100));
+  score = score == null ? raw : score + (raw - score) * 0.15;
+  $("score").textContent = Math.round(score);
+  $("score").style.color = score >= 70 ? "var(--listen)" : score >= 40 ? "var(--think)" : "var(--alert)";
+
+  if (ratio < SLOUCH_RATIO) {
+    if (!slouchSince) slouchSince = now;
+    const secs = (now - slouchSince) / 1000;
+    setStatus("slouching " + Math.floor(secs) + "s");
+    if (score < ALERT_SCORE) { if (!lowSince) lowSince = now; } else { lowSince = null; stats.episodeCounted = false; }
+    statsTick("slouch", now);
+    if (lowSince && now - lowSince >= ALERT_AFTER_MS) {
+      if (!stats.episodeCounted) { stats.episodeCounted = true; stats.slouchCount++; }
+      if (!postureAlert) { postureAlert = true; if (robotState !== "speaking") window.robot.setState("alert"); }
+      if (now - lastNudge >= NUDGE_GAP_MS && now - lastAnySpeech >= SPEECH_SEPARATION_MS) {
+        lastNudge = now;
+        window.speakNudge(NUDGES[nudgeIdx++ % NUDGES.length]);
+      }
+    }
+  } else {
+    slouchSince = null; lowSince = null; stats.episodeCounted = false;
+    statsTick("good", now);
+    setStatus("good");
+    if (postureAlert) { postureAlert = false; if (robotState === "alert") window.robot.setState("idle"); }
+  }
+}
+
+$("calibrateBtn").onclick = () => {
+  if (calibrating) return;
+  calibrating = true; calibSamples = [];
+  $("calibrateBtn").disabled = true;
+  setStatus("calibrating... sit up straight");
+  const cd = $("countdown"); cd.style.display = "flex";
+  let n = 3; cd.textContent = n;
+  const iv = setInterval(() => {
+    n--;
+    if (n > 0) { cd.textContent = n; return; }
+    clearInterval(iv);
+    cd.style.display = "none";
+    calibrating = false;
+    $("calibrateBtn").disabled = false;
+    if (calibSamples.length < 10) { setStatus("calibration failed: I couldn't see your ears and shoulders"); return; }
+    const s = calibSamples.slice().sort((a, b) => a - b);
+    baseline = s[Math.floor(s.length / 2)];
+    statsReset();
+    effSmooth = null; score = null; slouchSince = null; postureAlert = false;
+    window.robot.setState("idle");
+    window.robot.say("Got it. That's your good posture.", 3000);
+    setStatus("good");
+  }, 1000);
+};
+
+// ======================================================================
+// Skeleton overlay
+// ======================================================================
+const EDGES = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[0,7],[0,8],[7,11],[8,12]];
+const ctx = $("overlay").getContext("2d");
+function draw(lm, w, h) {
+  const c = $("overlay");
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  ctx.clearRect(0, 0, w, h);
+  if (!lm) return;
+  ctx.lineWidth = Math.max(2, w / 200);
+  ctx.strokeStyle = postureAlert ? "#ff4d4f" : "#3fd47a";
+  for (const [a, b] of EDGES) {
+    if ((lm[a].visibility ?? 1) < 0.5 || (lm[b].visibility ?? 1) < 0.5) continue;
+    ctx.beginPath(); ctx.moveTo(lm[a].x * w, lm[a].y * h); ctx.lineTo(lm[b].x * w, lm[b].y * h); ctx.stroke();
+  }
+  ctx.fillStyle = "#fff";
+  for (const i of [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24]) {
+    if ((lm[i].visibility ?? 1) < 0.5) continue;
+    ctx.beginPath(); ctx.arc(lm[i].x * w, lm[i].y * h, ctx.lineWidth * 1.5, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// ======================================================================
+// Startup: load model (only network use), start camera, run loop
+// ======================================================================
+let landmarker = null;
+async function loadModel() {
+  const vision = await FilesetResolver.forVisionTasks(WASM_URL);
+  const opts = (delegate) => ({
+    baseOptions: { modelAssetPath: MODEL_URL, delegate },
+    runningMode: "VIDEO", numPoses: 1,
+  });
+  try { return await PoseLandmarker.createFromOptions(vision, opts("GPU")); }
+  catch (e) { console.warn("GPU delegate failed, using CPU", e); return await PoseLandmarker.createFromOptions(vision, opts("CPU")); }
+}
+
+async function startCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser has no camera access (open via http://localhost:8787).");
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false });
+  const v = $("video");
+  v.srcObject = stream;
+  await new Promise((r) => (v.readyState >= 2 ? r() : (v.onloadeddata = r)));
+  await v.play();
+}
+
+
+// ======================================================================
+// Sitting timer + movement celebration
+//   sitting time counts while a person is visible and mostly still;
+//   brief moves under 10 s don't reset it, longer moves do.
+//   ?demo=1: 60 s sitting alert, 20 s movement goal.
+// ======================================================================
+const SIT_DEMO = new URLSearchParams(location.search).get("demo") === "1";
+const SIT_ALERT_MS = SIT_DEMO ? 60000 : 60 * 60000;
+const SIT_REPEAT_MS = SIT_DEMO ? 30000 : 10 * 60000;
+const MOVE_GOAL_MS = SIT_DEMO ? 20000 : 5 * 60000;
+const MOVE_BREAK_RESET_MS = 30000;  // still this long ends a movement break
+const SIT_MOVE_RESET_MS = 10000;    // moving this long resets the sitting timer
+const STILL_MOTION = 0.12;          // shoulder-widths per second, smoothed
+const SPEECH_SEPARATION_MS = 5000;
+let lastAnySpeech = -Infinity;
+function hookSpeech() {
+  if (window.__speechHooked || typeof window.speakNudge !== "function") return;
+  const orig = window.speakNudge;
+  window.speakNudge = function (...a) { lastAnySpeech = performance.now(); return orig.apply(this, a); };
+  window.__speechHooked = true;
+}
+const sit = { ms: 0, nextAlertAt: SIT_ALERT_MS, pendingAlert: false, moveMs: 0, moveRunMs: 0, stillMs: 0, lastT: null,
+              prev: null, prevT: null, motion: 0, celebrated: false };
+function personVisible(lm) { return !!lm && !!lm[11] && !!lm[12] && (lm[11].visibility ?? 1) >= 0.5 && (lm[12].visibility ?? 1) >= 0.5; }
+function motionLevel(lm, w, h, now) {
+  const ids = [0, 11, 12, 15, 16];
+  const pts = ids.map((i) => (lm[i] && (lm[i].visibility ?? 1) >= 0.5 ? { x: lm[i].x * w, y: lm[i].y * h } : null));
+  const width = Math.hypot(lm[11].x * w - lm[12].x * w, lm[11].y * h - lm[12].y * h) || 1;
+  let rate = 0;
+  if (sit.prev && sit.prevT != null) {
+    const dt = (now - sit.prevT) / 1000;
+    if (dt > 0 && dt < 1) {
+      let sum = 0, n = 0;
+      pts.forEach((p, k) => { if (p && sit.prev[k]) { sum += Math.hypot(p.x - sit.prev[k].x, p.y - sit.prev[k].y); n++; } });
+      if (n) rate = (sum / n) / width / dt;
+    }
+  }
+  sit.prev = pts; sit.prevT = now;
+  sit.motion += (rate - sit.motion) * 0.3;
+  return sit.motion;
+}
+function fmtClock(ms) { const t = Math.floor(ms / 1000); return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); }
+function confetti() {
+  const colors = ["#5b8cff", "#3fd47a", "#ffb020", "#29d3e8", "#ff4d4f", "#ffffff"];
+  for (let i = 0; i < 90; i++) {
+    const d = document.createElement("div");
+    d.className = "confetti";
+    d.style.left = Math.random() * 100 + "vw";
+    d.style.background = colors[i % colors.length];
+    d.style.animationDuration = 2 + Math.random() * 2 + "s";
+    d.style.animationDelay = Math.random() * 0.6 + "s";
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), 5000);
+  }
+}
+function celebrate(now) {
+  confetti();
+  $("robotWrap").classList.add("happy");
+  setTimeout(() => $("robotWrap").classList.remove("happy"), 8000);
+  window.speakNudge("Nice! Five minutes of moving. Sitting timer reset.");
+  sit.ms = 0; sit.nextAlertAt = SIT_ALERT_MS; sit.pendingAlert = false;
+  sit.moveMs = 0; sit.moveRunMs = 0; sit.stillMs = 0;
+}
+function sitAlert(now) {
+  if (now - lastAnySpeech < SPEECH_SEPARATION_MS) { sit.pendingAlert = true; return; }
+  sit.pendingAlert = false;
+  sit.nextAlertAt = sit.ms + SIT_REPEAT_MS;
+  const mins = Math.round(sit.ms / 60000);
+  window.speakNudge(SIT_DEMO ? "Demo: sitting timer reached one minute. Stand up and stretch for a few minutes."
+    : "You've been sitting for " + (mins === 60 ? "an hour" : mins + " minutes") + ". Stand up and stretch for a few minutes.");
+  if (robotState !== "speaking") window.robot.setState("alert");
+  setTimeout(() => { if (robotState === "alert" && !postureAlert) window.robot.setState("idle"); }, 5000);
+}
+function updateSitting(lm, w, h, now, stretching) {
+  hookSpeech();
+  const dt = sit.lastT == null ? 0 : Math.min(Math.max(now - sit.lastT, 0), 1000);
+  sit.lastT = now;
+  const visible = personVisible(lm);
+  if (visible) {
+    const motion = motionLevel(lm, w, h, now);
+    const moving = stretching || motion > STILL_MOTION;
+    if (moving) {
+      sit.moveMs += dt; sit.stillMs = 0; sit.moveRunMs += dt;
+      if (sit.moveRunMs >= SIT_MOVE_RESET_MS && sit.ms > 0) { sit.ms = 0; sit.nextAlertAt = SIT_ALERT_MS; sit.pendingAlert = false; }
+    } else {
+      sit.ms += dt; sit.moveRunMs = 0; sit.stillMs += dt;
+      if (sit.stillMs > MOVE_BREAK_RESET_MS) sit.moveMs = 0;
+    }
+    if (sit.moveMs >= MOVE_GOAL_MS) celebrate(now);
+  } else {
+    sit.prev = null; sit.moveRunMs = 0;
+    sit.stillMs += dt;
+    if (sit.stillMs > MOVE_BREAK_RESET_MS) sit.moveMs = 0;
+  }
+  if (sit.pendingAlert) sitAlert(now);
+  else if (sit.ms >= sit.nextAlertAt) sitAlert(now);
+  const el = $("sitTimer"); if (el) el.textContent = "sitting " + fmtClock(sit.ms);
+  const mv = $("moveTimer"); if (mv) mv.textContent = sit.moveMs > 0 ? "moving " + fmtClock(sit.moveMs) + " / " + fmtClock(MOVE_GOAL_MS) : "";
+}
+if (SIT_DEMO) { const d = $("demoLbl"); if (d) d.hidden = false; }
+
+let lastVideoTime = -1;
+function loop() {
+  const v = $("video");
+  if (landmarker && v.readyState >= 2 && v.currentTime !== lastVideoTime) {
+    lastVideoTime = v.currentTime;
+    const now = performance.now();
+    let lm = null;
+    try { lm = landmarker.detectForVideo(v, now).landmarks?.[0] || null; } catch (e) { console.warn(e); }
+    const w = v.videoWidth, h = v.videoHeight;
+    draw(lm, w, h);
+    if (lm) lookAt(lm[L.NOSE].x, lm[L.NOSE].y);
+    if (isStretching(lm, w, h)) stretchUntil = now + STRETCH_GRACE_MS;
+    stretchNow = now < stretchUntil;
+    updatePosture(lm ? computeMetric(lm, w, h) : null, now);
+    updateSitting(lm, w, h, now, isStretching(lm, w, h));
+  }
+  requestAnimationFrame(loop);
+}
+
+(async () => {
+  const [model, cam] = await Promise.allSettled([loadModel(), startCamera()]);
+  if (model.status === "rejected") {
+    console.error(model.reason);
+    showMsg("Could not load the pose model. Check the network on first load, then reload. (" + (model.reason?.message || model.reason) + ")");
+    setStatus("model failed to load");
+    return;
+  }
+  landmarker = model.value;
+  window.__poseReady = true;
+  if (cam.status === "rejected") {
+    const e = cam.reason;
+    const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
+    showMsg(denied ? "Camera permission denied. Allow camera access for localhost in Chrome, then reload."
+                   : "No camera found or it is in use. (" + (e?.message || e) + ")");
+    setStatus("no camera");
+    return;
+  }
+  $("calibrateBtn").disabled = false;
+  setStatus("press Calibrate while sitting up straight");
+  requestAnimationFrame(loop);
+})();
+</script>
+<script type="module">
+/* F2 voice (Voice Builder) */
+// Voice (ElevenLabs Agents). Paste as its own <script type="module"> just before </body>, AFTER the existing module script.
+// Needs page globals: window.robot, window.taskBoard, window.posture, window.speakNudge (replaced here).
+import { Conversation } from "https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.42.0/+esm";
+
+const FALLBACK_AGENT_ID = ""; // optional: public agent id if GET /api/voice-session fails. No keys here.
+
+let conv = null;          // active session or null
+let connecting = false;
+let spaceHeld = false;
+let agentSpeaking = false;
+const seenDone = new Set();
+
+// ---------- robot state + mic ----------
+function sync() {
+  if (conv) conv.setMicMuted(!(spaceHeld && !agentSpeaking)); // open only while space held and agent silent
+  if (connecting) return window.robot.setState("thinking");
+  if (!conv) return;
+  window.robot.setState(agentSpeaking ? "speaking" : spaceHeld ? "listening" : "idle");
+}
+
+// ---------- start / stop ----------
+const btn = document.createElement("button");
+btn.textContent = "Start voice";
+document.querySelector("header").appendChild(btn);
+
+btn.onclick = async () => {
+  btn.blur();
+  if (conv) { await conv.endSession(); return; }
+  if (connecting) return;
+  connecting = true; btn.disabled = true; sync();
+  try {
+    const cfg = await fetch("/api/voice-session").then((r) => r.json()).catch(() => ({}));
+    const auth = cfg.signedUrl ? { signedUrl: cfg.signedUrl } : { agentId: cfg.agentId || FALLBACK_AGENT_ID };
+    conv = await Conversation.startSession({
+      ...auth,
+      clientTools: {
+        get_posture: () => {
+          const p = window.posture.get();
+          return JSON.stringify({ score: p.score, seconds_slouching: p.seconds_slouching });
+        },
+        delegate_task: async ({ task, context }) => {
+          const r = await fetch("/api/delegate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ task, context }),
+          });
+          const j = await r.json().catch(() => ({}));
+          return j.task_id && r.ok ? j.task_id : "delegate failed: " + (j.error || r.status);
+        },
+        show_card: ({ title, body }) => {
+          window.taskBoard.upsert({ task_id: "card-" + Date.now(), bot: title, status: "done", answer: body, label: "card" });
+          return "shown";
+        },
+      },
+      onStatusChange: ({ status }) => {
+        if (status === "disconnected") { conv = null; agentSpeaking = false; btn.textContent = "Start voice"; window.robot.setState("idle"); }
+      },
+      onMessage: (m) => { try { if (m && m.message && (m.source === "ai" || m.role === "agent")) window.uiSubtitle && window.uiSubtitle(m.message); } catch {} },
+      onModeChange: ({ mode }) => { agentSpeaking = mode === "speaking"; sync(); },
+      onError: (e) => { console.error("voice error", e); window.robot.say("Voice error: " + (e?.message || e)); },
+    });
+    btn.textContent = "Stop voice (hold space to talk)";
+  } catch (e) {
+    console.error(e);
+    window.robot.say("Could not start voice: " + (e?.message || e));
+  }
+  connecting = false; btn.disabled = false; sync();
+};
+
+// ---------- push-to-talk on space ----------
+const typing = (t) => t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
+addEventListener("keydown", (e) => {
+  if (e.code !== "Space" || typing(e.target) || !conv) return;
+  e.preventDefault();
+  if (e.repeat || spaceHeld) return;
+  spaceHeld = true; sync();
+});
+addEventListener("keyup", (e) => {
+  if (e.code !== "Space" || typing(e.target) || !conv) return;
+  e.preventDefault();
+  spaceHeld = false; sync();
+});
+addEventListener("blur", () => { spaceHeld = false; sync(); });
+
+// ---------- speakNudge: agent says it if a session is live, else /api/tts, else the old browser voice ----------
+const browserSpeak = window.speakNudge;
+window.speakNudge = async function (text) {
+  window.robot.say(text);
+  const vid = window.__voiceId || ""; // custom voice picked in the header: skip the agent, use /api/tts with that voice
+  // always speak through /api/tts: the agent ignored [SAY] lines, so task answers were silent
+  try {
+    const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(vid ? { text, voice_id: vid } : { text }) });
+    if (!r.ok) throw new Error("tts " + r.status);
+    const a = new Audio(URL.createObjectURL(await r.blob()));
+    a.onplay = () => window.robot.setState("speaking");
+    a.onended = a.onerror = () => window.robot.setState((window.posture.get().score ?? 100) < 75 ? "alert" : "idle");
+    await a.play();
+  } catch (e) { console.warn("tts fallback", e); browserSpeak(text); }
+};
+
+// ---------- finished tasks: show card, say the answer ----------
+const es = new EventSource("/api/events");
+es.addEventListener("task", (e) => {
+  let t; try { t = JSON.parse(e.data); } catch { return; }
+  if (!t || t.status !== "done" || seenDone.has(t.task_id)) return;
+  seenDone.add(t.task_id);
+  window.taskBoard.upsert(t);
+  window.speakNudge("Task done. " + String(t.answer || "").slice(0, 300));
+});
+
+</script>
+<script type="module" id="ui-extras">
+/* UI upgrades (UI Builder): visuals only, hooks into window.robot / window.taskBoard / window.posture */
+const $ui = (id) => document.getElementById(id);
+
+// 1. Blink every 3-6 s
+(function blinkLoop() {
+  setTimeout(() => {
+    for (const id of ["lidL", "lidR"]) {
+      const l = $ui(id); if (!l) continue;
+      l.classList.remove("blink"); void l.getBoundingClientRect(); l.classList.add("blink");
+    }
+    blinkLoop();
+  }, 3000 + Math.random() * 3000);
+})();
+
+// 3. Subtitles under the robot
+const subs = $ui("subs");
+let subTimer = null;
+function hideSub() { subs.classList.remove("show"); }
+window.uiSubtitle = (text, ms) => {
+  text = String(text || "").trim(); if (!text) return;
+  subs.textContent = text; subs.classList.add("show");
+  clearTimeout(subTimer);
+  subTimer = setTimeout(hideSub, Math.min(25000, Math.max(ms || 0, 3500 + text.length * 55)));
+};
+
+// 5. Posture gauge (semicircle) + 5 minute sparkline
+{
+  const row = $ui("camRow");
+  const box = document.createElement("div");
+  box.id = "gaugeWrap";
+  box.innerHTML = '<svg id="gauge" viewBox="0 0 200 118"><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#2a313c" stroke-width="14" stroke-linecap="round"/><path id="gaugeVal" d="M20 100 A80 80 0 0 1 180 100" stroke="#5b8cff" stroke-dasharray="251.3" stroke-dashoffset="251.3"/><text id="gaugeNum" x="100" y="96">--</text><text x="100" y="114" text-anchor="middle" fill="#8b949e" font-size="11">POSTURE</text></svg><div id="sparkBox"><small>last 5 min</small><svg id="spark" viewBox="0 0 300 60" preserveAspectRatio="none"><line x1="0" x2="300" y1="15" y2="15" stroke="#2a313c" stroke-dasharray="4 4"/><polyline id="sparkLine" fill="none" stroke="#5b8cff" stroke-width="2" points=""/></svg></div>';
+  if (row) row.parentNode.insertBefore(box, row);
+  const val = $ui("gaugeVal"), num = $ui("gaugeNum"), line = $ui("sparkLine");
+  const hist = [];
+  const colorFor = (v) => (v >= 75 ? "#3fd47a" : v >= 50 ? "#ffb020" : "#ff4d4f");
+  function readScore() { try { const v = window.posture && window.posture.get().score; return v == null ? null : v; } catch { return null; } }
+  setInterval(() => {
+    const v = readScore();
+    if (v == null) { num.textContent = "--"; val.style.strokeDashoffset = "251.3"; return; }
+    num.textContent = String(v);
+    val.style.strokeDashoffset = String(251.3 * (1 - Math.max(0, Math.min(100, v)) / 100));
+    val.style.stroke = colorFor(v);
+  }, 250);
+  setInterval(() => {
+    const v = readScore();
+    hist.push(v); if (hist.length > 300) hist.shift();
+    const n = hist.length, pts = [];
+    hist.forEach((x, i) => { if (x != null) pts.push(((300 - (n - i) * 1) + 0).toFixed(1) + "," + (55 - x / 100 * 50).toFixed(1)); });
+    line.setAttribute("points", pts.join(" "));
+    const last = hist[n - 1]; line.setAttribute("stroke", last == null ? "#5b8cff" : colorFor(last));
+  }, 1000);
+}
+
+// 2. Glowing ring: blue idle, green listening, purple while a bot works, red on posture alert, cyan while speaking
+const RING = { idle: "#5b8cff", listening: "#3fd47a", busy: "#a855f7", speaking: "#29d3e8", alert: "#ff4d4f" };
+const activeTasks = new Map(); // task_id -> start ms
+function updateRing() {
+  const now = Date.now();
+  for (const [id, t0] of activeTasks) if (now - t0 > 150000) activeTasks.delete(id);
+  const st = window.robot.getState();
+  let kind = "idle";
+  if (st === "alert") kind = "alert";
+  else if (st === "speaking") kind = "speaking";
+  else if (st === "listening") kind = "listening";
+  else if (activeTasks.size > 0 || st === "thinking") kind = "busy";
+  document.body.dataset.ring = kind;
+  document.body.style.setProperty("--ring", RING[kind]);
+}
+{
+  const origSet = window.robot.setState.bind(window.robot);
+  window.robot.setState = (n) => {
+    const prev = window.robot.getState();
+    origSet(n); updateRing();
+    if (n === "speaking") clearTimeout(subTimer); // keep the subtitle up while speaking
+    else if (prev === "speaking" && subs.classList.contains("show")) { clearTimeout(subTimer); subTimer = setTimeout(hideSub, 3000); }
+  };
+  const origSay = window.robot.say.bind(window.robot);
+  window.robot.say = (text, ms) => { origSay(text, ms); window.uiSubtitle(text, ms); };
+  const origUpsert = window.taskBoard.upsert.bind(window.taskBoard);
+  window.taskBoard.upsert = (t) => {
+    origUpsert(t);
+    if (t && t.task_id) {
+      const stt = String(t.status || "").toLowerCase();
+      if (stt === "done" || stt === "error" || stt === "failed") activeTasks.delete(t.task_id);
+      else if (t.label !== "card" && !activeTasks.has(t.task_id)) activeTasks.set(t.task_id, Date.now());
+      updateRing();
+    }
+  };
+  setInterval(updateRing, 2000);
+  updateRing();
+}
+
+</script>
+<style id="gesture-css">
+  .approval { margin-top:8px; font-size:12px; }
+  .approval.waiting { color:#ffb020; }
+  .approval.none { color:var(--muted); }
+  .approval .stamp { display:inline-block; padding:3px 12px; border:3px solid; border-radius:8px; font-weight:800; font-size:15px; letter-spacing:.12em; text-transform:uppercase; transform:rotate(-8deg); }
+  .approval .stamp.ok { color:#3fd47a; border-color:#3fd47a; box-shadow:0 0 12px rgba(63,212,122,.5); }
+  .approval .stamp.no { color:#ff4d4f; border-color:#ff4d4f; box-shadow:0 0 12px rgba(255,77,79,.5); }
+  body.approved-flash { --ring:#3fd47a !important; }
+  body.approved-flash #glow { opacity:1 !important; }
+  #gestureHint { position:absolute; left:8px; bottom:8px; padding:3px 8px; border-radius:8px; background:rgba(0,0,0,.6); color:#fff; font-size:12px; display:none; z-index:3; }
+  #gestureHint.show { display:block; }
+</style>
+<script type="module" id="gesture-approval">
+/* Thumbs up = yes, thumbs down = no (GestureRecognizer). Nothing is sent anywhere. */
+import { FilesetResolver, GestureRecognizer } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/vision_bundle.mjs";
+
+const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm";
+const GESTURE_MODEL = "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task";
+const HOLD_MS = 700, MIN_SCORE = 0.6, TIMEOUT_MS = 15000;
+
+let recognizer = null, pending = null;
+const cardEls = new Map();     // task_id -> card element
+const asked = new Set();       // task_ids already asked about
+
+// tag cards with their task_id (task board internals are not exposed)
+{
+  const orig = window.taskBoard.upsert.bind(window.taskBoard);
+  window.taskBoard.upsert = (t) => {
+    const before = new Set(document.querySelectorAll("#tasks .card"));
+    orig(t);
+    if (!t || !t.task_id) return;
+    let el = cardEls.get(t.task_id);
+    if (!el) {
+      el = [...document.querySelectorAll("#tasks .card")].find((c) => !before.has(c));
+      if (el) cardEls.set(t.task_id, el);
+    }
+    onCard(t);
+  };
+}
+
+// pause other speech (posture, sitting, celebration nudges) while a question is pending
+{
+  const orig = window.speakNudge;
+  window.speakNudge = function (text, ...rest) {
+    if (pending && !pending.allowSpeech) { console.log("nudge paused while waiting for thumbs up"); return; }
+    return orig.call(this, text, ...rest);
+  };
+}
+function say(text) { if (pending) pending.allowSpeech = true; try { window.speakNudge(text); } finally { if (pending) pending.allowSpeech = false; } }
+
+const hint = document.createElement("div");
+hint.id = "gestureHint";
+document.getElementById("camWrap")?.appendChild(hint);
+
+// ---------- public API: one pending question at a time ----------
+window.askYesNo = function (prompt, opts = {}) {
+  if (pending) return false;
+  const q = pending = { prompt, opts, allowSpeech: false, hold: null, holdSince: 0, timer: null };
+  hint.textContent = "👍 yes   👎 no";
+  hint.classList.add("show");
+  say(prompt);
+  q.timer = setTimeout(() => finish("timeout"), opts.timeoutMs || TIMEOUT_MS);
+  return true;
+};
+window.askYesNoPending = () => !!pending;
+
+function finish(result) {
+  if (!pending) return;
+  const q = pending; pending = null;
+  clearTimeout(q.timer);
+  hint.classList.remove("show");
+  try {
+    if (result === "yes") q.opts.onYes && q.opts.onYes();
+    else if (result === "no") q.opts.onNo && q.opts.onNo();
+    else q.opts.onTimeout && q.opts.onTimeout();
+  } catch (e) { console.warn(e); }
+}
+
+// feed one recognition result: name = category, score = confidence, now = ms
+window.__gestureFeed = function (name, score, now) {
+  if (!pending) return;
+  const g = (name === "Thumb_Up" || name === "Thumb_Down") && score > MIN_SCORE ? name : null;
+  if (!g) { pending.hold = null; return; }
+  if (pending.hold !== g) { pending.hold = g; pending.holdSince = now; return; }
+  if (now - pending.holdSince >= HOLD_MS) finish(g === "Thumb_Up" ? "yes" : "no");
+};
+window.__gestureFinish = finish; // test hook
+
+// ---------- run recognizer only while a question is pending, every other frame ----------
+let frame = 0, lastTs = 0;
+function gLoop() {
+  requestAnimationFrame(gLoop);
+  if (!pending || !recognizer) return;
+  if (++frame % 2) return;
+  const v = document.getElementById("video");
+  if (!v || v.readyState < 2) return;
+  const ts = Math.max(performance.now(), lastTs + 1); lastTs = ts;
+  try {
+    const r = recognizer.recognizeForVideo(v, ts);
+    const c = r.gestures?.[0]?.[0];
+    window.__gestureFeed(c ? c.categoryName : null, c ? c.score : 0, ts);
+    if (pending && c) hint.textContent = "👍 yes   👎 no   (" + c.categoryName + " " + c.score.toFixed(2) + ")";
+  } catch (e) { console.warn("gesture", e); }
+}
+requestAnimationFrame(gLoop);
+
+(async () => {
+  try {
+    const vision = await FilesetResolver.forVisionTasks(WASM_URL);
+    const opts = (delegate) => ({ baseOptions: { modelAssetPath: GESTURE_MODEL, delegate }, runningMode: "VIDEO", numHands: 1 });
+    try { recognizer = await GestureRecognizer.createFromOptions(vision, opts("GPU")); }
+    catch { recognizer = await GestureRecognizer.createFromOptions(vision, opts("CPU")); }
+    window.__gestureReady = true;
+  } catch (e) { console.warn("gesture model failed to load", e); }
+})();
+
+// ---------- Use 1: approve a Comms Grok draft ----------
+function approvalEl(el) {
+  let a = el.querySelector(".approval");
+  if (!a) { a = document.createElement("div"); a.className = "approval"; el.appendChild(a); }
+  return a;
+}
+function flashGreen() {
+  document.body.classList.add("approved-flash");
+  setTimeout(() => document.body.classList.remove("approved-flash"), 2500);
+}
+const queue = [];
+function onCard(t) {
+  const el = cardEls.get(t.task_id);
+  if (!el || asked.has(t.task_id)) return;
+  const d = el._data || t;
+  if (String(d.status || "").toLowerCase() !== "done") return;
+  if (!/comms/i.test(String(d.bot || "")) || d.label === "card") return;
+  asked.add(t.task_id);
+  queue.push(t.task_id);
+  setTimeout(nextAsk, 1000); // let "Task done. <draft>" be spoken first
+}
+function nextAsk() {
+  if (pending || !queue.length) { if (queue.length) setTimeout(nextAsk, 1000); return; }
+  const id = queue.shift();
+  const el = cardEls.get(id); if (!el) return;
+  const a = approvalEl(el);
+  a.className = "approval waiting"; a.textContent = "waiting for thumbs up 👍 / down 👎";
+  window.askYesNo("Approve?", {
+    onYes: () => { a.className = "approval"; a.innerHTML = '<span class="stamp ok">Approved</span>'; flashGreen(); say("Approved"); },
+    onNo: () => { a.className = "approval"; a.innerHTML = '<span class="stamp no">Rejected</span>'; say("Rejected"); },
+    onTimeout: () => { a.className = "approval none"; a.textContent = "no answer"; },
+  });
+}
+</script>
+<style id="look-css">
+  #lookBtn { position:absolute; top:8px; right:8px; z-index:3; margin:0; padding:5px 10px; font-size:12px; border-radius:8px; }
+  #lookBtn:disabled { opacity:.6; }
+</style>
+<script type="module" id="look-proposal">
+/* Look: show the camera a sketch or object, robot describes it, thumbs up delegates to Research Grok */
+const lookBtn = document.createElement("button");
+lookBtn.id = "lookBtn"; lookBtn.type = "button"; lookBtn.textContent = "Look (L)";
+document.getElementById("camWrap")?.appendChild(lookBtn);
+
+let looking = false;
+function captureFrame() {
+  const v = document.getElementById("video");
+  if (!v || v.readyState < 2 || !v.videoWidth) return null;
+  const w = 768, h = Math.round(v.videoHeight * w / v.videoWidth);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  c.getContext("2d").drawImage(v, 0, 0, w, h); // raw video pixels, so not mirrored
+  return c.toDataURL("image/jpeg", 0.8);
+}
+function joinParts(a) { return a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; }
+const say = (t) => { try { window.speakNudge(t); } catch (e) { window.robot.say(t); } };
+
+async function look() {
+  if (looking || (window.askYesNoPending && window.askYesNoPending())) return;
+  const img = captureFrame();
+  if (!img) { window.robot.say("I can't see the camera yet.", 3000); return; }
+  looking = true; lookBtn.disabled = true; lookBtn.textContent = "Looking...";
+  window.robot.say("Looking...", 3000);
+  let j = null;
+  try {
+    const r = await fetch("/api/look", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image: img }) });
+    j = await r.json();
+  } catch { j = { ok: false, error: "I could not see that clearly. Try again." }; }
+  looking = false; lookBtn.disabled = false; lookBtn.textContent = "Look (L)";
+  if (!j || !j.ok) { say((j && j.error) || "I could not see that clearly. Try again."); return; }
+
+  const parts = Array.isArray(j.parts) ? j.parts : [];
+  let prompt, task;
+  if (j.is_robot_sketch && parts.length) {
+    prompt = "That's a sketch of a desk robot with a " + joinParts(parts) + ". Want Research Grok to source the parts and estimate the build cost?";
+    task = "Source the parts for a desk robot with " + joinParts(parts) + " and estimate total build cost. Short parts list with prices and a total.";
+  } else {
+    let s = String(j.summary || "").trim().replace(/[.!?]+$/, "");
+    if (!s) { say("I can't tell what that is. Try holding it closer."); return; }
+    s = /^(a|an|the|this|that|it)\b/i.test(s) ? s : "It looks like " + s;
+    prompt = s.charAt(0).toUpperCase() + s.slice(1) + ". Want Research Grok to look into it?";
+    task = "Look into this and give a short, useful summary: " + String(j.summary || "");
+  }
+  const ok = window.askYesNo(prompt, {
+    timeoutMs: 22000, // the question takes a few seconds to read out
+    onYes: async () => {
+      try {
+        const r = await fetch("/api/delegate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task, context: "Proposal from the camera (Look). Spoken style, under 40 words, then the list." }) });
+        if (!r.ok) throw new Error("delegate " + r.status);
+        say("On it. Research Grok is working on it.");
+      } catch (e) { console.warn(e); say("I could not hand that over. Try again."); }
+    },
+    onNo: () => say("Okay, skipping."),
+    onTimeout: () => window.robot.say("No answer.", 3000),
+  });
+  if (!ok) window.robot.say("I'm still waiting for an answer.", 3000);
+}
+window.look = look;
+lookBtn.onclick = () => { lookBtn.blur(); look(); };
+addEventListener("keydown", (e) => {
+  if (e.code !== "KeyL" || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+  look();
+});
+</script>
+<script id="voice-picker">
+/* Voice picker + live clone. Sets window.__voiceId (read by speakNudge). */
+(function () {
+  const hdr = document.querySelector("header"); if (!hdr) return;
+  const css = document.createElement("style");
+  css.textContent = ".vp{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.vp select,.vp button{background:rgba(255,255,255,.08);color:inherit;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:5px 9px;font:inherit;font-size:13px;max-width:200px}.vp button{cursor:pointer}.vp button:disabled{opacity:.5;cursor:default}.vp small{color:var(--muted,#8a93a6);font-size:11px}"
+    + "#cloneOv{position:fixed;inset:0;background:rgba(5,8,16,.82);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;z-index:9999}#cloneOv.on{display:flex}"
+    + "#cloneBox{background:#121827;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:24px 28px;max-width:560px;width:90%;text-align:center}#cloneBox h2{margin:0 0 6px;font-size:18px}#cloneBox p.sc{font-size:17px;line-height:1.55;text-align:left;background:rgba(255,255,255,.05);padding:14px 16px;border-radius:10px;margin:14px 0}#cloneBox .cd{font-size:40px;font-weight:700;margin:6px 0}#cloneBox .bar{height:6px;background:rgba(255,255,255,.1);border-radius:3px;overflow:hidden}#cloneBox .bar i{display:block;height:100%;width:0;background:#ff5a5f;transition:width .25s linear}#cloneBox button{margin-top:14px;background:rgba(255,255,255,.08);color:inherit;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:6px 14px;cursor:pointer}";
+  document.head.appendChild(css);
+  const wrap = document.createElement("div"); wrap.className = "vp";
+  wrap.innerHTML = '<select id="voiceSel" title="Voice for nudges and card read-outs"><option value="">Default voice</option></select><button id="cloneBtn" type="button">Clone my voice</button><small>agent replies use default voice</small>';
+  hdr.appendChild(wrap);
+  const ov = document.createElement("div"); ov.id = "cloneOv";
+  ov.innerHTML = '<div id="cloneBox"><h2 id="cloneTitle">Read this aloud</h2><div class="cd" id="cloneCd">20</div><div class="bar"><i id="cloneBar"></i></div><p class="sc" id="cloneScript"></p><button id="cloneStop" type="button">Cancel</button></div>';
+  document.body.appendChild(ov);
+  const $ = (id) => document.getElementById(id);
+  const sel = $("voiceSel"), btn = $("cloneBtn");
+  const SCRIPT = "Hi, I am GrokBalls, your desk buddy. Sit up straight, stretch every hour, and keep building something great.";
+  const note = (t) => { const m = $("msg"); if (m) { m.textContent = t; setTimeout(() => { if (m.textContent === t) m.textContent = ""; }, 6000); } else console.log(t); };
+  const setVoice = (id) => { window.__voiceId = id || ""; try { localStorage.setItem("voiceId", id || ""); } catch {} };
+  async function load(selectId) {
+    try {
+      const j = await (await fetch("/api/voices")).json();
+      if (!j.ok) throw new Error(j.error || "voices");
+      sel.innerHTML = '<option value="">Default voice</option>';
+      for (const v of j.voices) {
+        const o = document.createElement("option"); o.value = v.voice_id;
+        o.textContent = (v.category === "cloned" ? "★ " : "") + v.name.split(" - ")[0]; sel.appendChild(o);
+      }
+      let want = selectId; if (want === undefined) { try { want = localStorage.getItem("voiceId") || ""; } catch { want = ""; } }
+      if (want && ![...sel.options].some((o) => o.value === want)) want = "";
+      sel.value = want; setVoice(want);
+    } catch (e) { console.warn("voices", e); }
+  }
+  sel.addEventListener("change", () => { setVoice(sel.value); if (sel.value) window.speakNudge("Hi, this is my new voice."); });
+  load();
+  let rec = null, tick = null;
+  function closeOv() { ov.classList.remove("on"); clearInterval(tick); btn.disabled = false; }
+  $("cloneStop").addEventListener("click", () => { if (rec) { rec.cancelled = true; try { rec.stop(); } catch {} } closeOv(); });
+  btn.addEventListener("click", async () => {
+    if (!navigator.mediaDevices || !window.MediaRecorder) { note("Recording is not supported in this browser."); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true } }); }
+    catch { note("Microphone permission needed to clone your voice."); return; }
+    btn.disabled = true;
+    $("cloneScript").textContent = SCRIPT; $("cloneTitle").textContent = "Read this aloud"; $("cloneStop").textContent = "Cancel"; ov.classList.add("on");
+    const chunks = []; const mr = new MediaRecorder(stream); rec = mr; mr.cancelled = false;
+    mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    const total = 12; let left = total; $("cloneCd").textContent = left; $("cloneBar").style.width = "0";
+    mr.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop()); clearInterval(tick);
+      if (mr.cancelled) return;
+      $("cloneTitle").textContent = "Cloning your voice..."; $("cloneCd").textContent = "..."; $("cloneStop").textContent = "Hide";
+      try {
+        const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+        const b64 = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = no; fr.readAsDataURL(blob); });
+        const r = await fetch("/api/clone", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ audio: b64, mime: blob.type }) });
+        const j = await r.json();
+        if (!j.ok) throw new Error(j.error || "clone failed");
+        await load(j.voice_id); closeOv();
+        window.speakNudge("Hi, I sound like you now.");
+      } catch (e) { closeOv(); note("Clone failed: " + (e.message || e) + " Staying on the current voice."); }
+    };
+    mr.start(); const t0 = performance.now();
+    tick = setInterval(() => {
+      const el = (performance.now() - t0) / 1000; left = Math.max(0, Math.ceil(total - el));
+      $("cloneCd").textContent = left; $("cloneBar").style.width = Math.min(100, el / total * 100) + "%";
+      if (el >= total && mr.state === "recording") mr.stop();
+    }, 250);
+  });
+})();
+</script>
+</body>
+</html>

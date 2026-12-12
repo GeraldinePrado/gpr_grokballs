@@ -35,6 +35,7 @@ Webhook URLs and keys are never stored in this repo. Keep them in the device con
 | [script](script) | 4-minute pitch scripts v3, v4, v5, v6, v7, v9 and v10 |
 | [previews](previews) | Contact sheets, covers and slide previews per deck version, brand book covers, app UI screenshots, logo sheet v3, landing page v1 previews |
 | [hero](hero) | Hero v3 concepts A to D and the A2 alternate |
+| [teammates](teammates) | Synced copies of the teammates' own repos: Robin's app and server, and Mathieu's hardware design. See [teammates/README.md](teammates/README.md). |
 | [landing](landing) | Landing page v1 (self-contained HTML plus the v1 source and assets). The landing page was dropped after v1 and gets no further versions. |
 
 ## Deck versions

@@ -1,0 +1,19 @@
+# Teammates' projects (synced copies)
+
+These folders are synced copies of the teammates' own repos, copied without their .git folders so the whole GrokBalls project lives in one place. The teammates' repos stay the source of truth.
+
+| Folder | Teammate | Source repo | Source commit | Synced at |
+|---|---|---|---|---|
+| [robin_rbn_grokballs](robin_rbn_grokballs) | Robin, Frontend / Data | https://github.com/robinklaj1/rbn_grokballs | 4fe3738 (committed 12 Dec 2026, 2:00 PM Bangkok) | 12 Dec 2026, 2:52 PM Bangkok |
+| [mathieu_hardware](mathieu_hardware) | Mathieu, Software and Hardware Dev | https://github.com/MatioRIGARD/grok_hackathon_2026_12_12 | b7d9670 (committed 12 Dec 2026, 2:46 PM Bangkok) | 12 Dec 2026, 2:52 PM Bangkok |
+
+## Changes made to the copies
+
+- robin_rbn_grokballs/.env.example was left out because it holds the Grok Bot webhook URL. Its key fields were empty.
+- In robin_rbn_grokballs/server.js the hardcoded default webhook URL was replaced with the placeholder 'YOUR_WEBHOOK_URL'. Set WEBHOOK_URL in the environment to run it.
+- No API keys or webhook keys were found in either repo. Keys are read from environment variables.
+
+## Notes
+
+- Mathieu's repo uses Git LFS for CAD, image, video and zip files. Here those files are stored as normal files, and all of them are under 50 MB.
+- demo/work/s150.png and demo/work/s450.png are tracked in Mathieu's repo even though his .gitignore lists demo/work/, so they were force-added here to keep the copy complete.
