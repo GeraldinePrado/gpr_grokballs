@@ -5,7 +5,7 @@ These folders are synced copies of the teammates' own repos, copied without thei
 | Folder | Teammate | Source repo | Source commit | Synced at |
 |---|---|---|---|---|
 | [robin_rbn_grokballs](robin_rbn_grokballs) | Robin, Frontend / Data | https://github.com/robinklaj1/rbn_grokballs | 4fe3738 (committed 12 Dec 2026, 2:00 PM Bangkok) | 12 Dec 2026, 2:52 PM Bangkok |
-| [mathieu_hardware](mathieu_hardware) | Mathieu, Software and Hardware Dev | https://github.com/MatioRIGARD/grok_hackathon_2026_12_12 | b7d9670 (committed 12 Dec 2026, 2:46 PM Bangkok) | 12 Dec 2026, 2:52 PM Bangkok |
+| [mathieu_hardware](mathieu_hardware) | Mathieu, Software and Hardware Dev | https://github.com/MatioRIGARD/grok_hackathon_2026_12_12 | ef8307e (committed 12 Dec 2026, 2:54 PM Bangkok) | 12 Dec 2026, 2:57 PM Bangkok |
 
 ## Changes made to the copies
 
@@ -16,4 +16,5 @@ These folders are synced copies of the teammates' own repos, copied without thei
 ## Notes
 
 - Mathieu's repo uses Git LFS for CAD, image, video and zip files. Here those files are stored as normal files, and all of them are under 50 MB.
+- Update at 2:57 PM Bangkok: Mathieu's commit ef8307e adds renders/grokball-01-front.png, grokball-02-front-3q.png, grokball-03-side.png and grokball-04-rear-3q.png. These are stored with Git LFS in his repo, so the real image files were downloaded and checked against their LFS checksums before copying.
 - demo/work/s150.png and demo/work/s450.png are tracked in Mathieu's repo even though his .gitignore lists demo/work/, so they were force-added here to keep the copy complete.
