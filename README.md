@@ -6,9 +6,9 @@ Tagline: *Your desk buddy that has your back.*
 
 ## Current version
 
-**Deck v13 is the current pitch deck.** It is a 4-slide recap that follows the hardware video by Mathieu and the software demo video by Robin, for a presentation under 2 minutes 30 seconds. Drive folder for v13 (Google Slides, PDF, PPTX and script): https://drive.google.com/drive/folders/1fkoDvJ0_556X-0DzA5bwT64Cq7oIpz33
+**Deck v14 is the current pitch deck.** It is the 3-slide recap (the v13 thank-you slide removed, its open source line, team and repo link moved to slide 1) that follows the hardware video by Mathieu and the software demo video by Robin, for a presentation under 2 minutes 30 seconds. Drive folder for v14 (Google Slides, PDF, PPTX and script): https://drive.google.com/drive/folders/1_P872e752gZraHaxOdOgp7X324BOPmTE
 
-Previous version, deck v12: https://drive.google.com/drive/folders/1FmeLefkjqrVtZ5Es8Y_7Grv9jQqyIAFh
+Previous version, deck v13: https://drive.google.com/drive/folders/1fkoDvJ0_556X-0DzA5bwT64Cq7oIpz33 It is a 4-slide recap that follows the hardware video by Mathieu and the software demo video by Robin, for a presentation under 2 minutes 30 seconds. Drive folder for v13 (Google Slides, PDF, PPTX and script): https://drive.google.com/drive/folders/1fkoDvJ0_556X-0DzA5bwT64Cq7oIpz33
 
 
 Deck v10: https://drive.google.com/drive/folders/1sk9Iw53ApXYi5plDP0ShVUi5s67rLpcx
@@ -36,8 +36,8 @@ Webhook URLs and keys are never stored in this repo. Keep them in the device con
 | [brand/v1](brand/v1), [brand/v2](brand/v2) | Brand books v1 and v2 (PDF and Markdown) and the v1 and v2 deck templates |
 | [brand/v3](brand/v3) | Brand book v3 (PDF), v3 logo pack (SVG, PNG and zip), Pebble and Peek concept renders |
 | [brand/v03_kit](brand/v03_kit) | Official v03 brand kit: Pebble primary, Peek secondary, primary light and dark lockups, ink wordmark, official wordmark PNG, slide asset kit notes |
-| [deck/v1](deck/v1) to [deck/v13](deck/v13) | Pitch deck by version: PPTX, PDF and the build script `build_deck_vN.js` (plus script data JSON where it exists) |
-| [script](script) | 4-minute pitch scripts v3, v4, v5, v6, v7, v9, v10, v11, v12 and v13 |
+| [deck/v1](deck/v1) to [deck/v14](deck/v14) | Pitch deck by version: PPTX, PDF and the build script `build_deck_vN.js` (plus script data JSON where it exists) |
+| [script](script) | 4-minute pitch scripts v3, v4, v5, v6, v7, v9, v10, v11, v12, v13 and v14 |
 | [previews](previews) | Contact sheets, covers and slide previews per deck version, brand book covers, app UI screenshots, logo sheet v3, landing page v1 previews. Device render crops for v11 are in [brand/v03_kit/png/mathieu_v11](brand/v03_kit/png/mathieu_v11) |
 | [hero](hero) | Hero v3 concepts A to D and the A2 alternate |
 | [teammates](teammates) | Synced copies of the teammates' own repos: Robin's app and server, and Mathieu's hardware design. See [teammates/README.md](teammates/README.md). |
@@ -59,9 +59,10 @@ Webhook URLs and keys are never stored in this repo. Keep them in the device con
 | v10 | 11 | Team roles added: Mathieu, Software and Hardware Dev; Robin, Frontend / Data; Geraldine, UI Designer / Product Design. Slide 5 is now Mathieu's hardware design: an ESP32-S3 sphere (115 mm) with an OV2640 camera, 4 MEMS microphones, a round 1.75 inch AMOLED face, a Hall sensor, a stepper head pan, an 8 LED ring and a 1600 mAh battery, marked design only, not built; today's demo still runs on a laptop. Slide 9 image fixed to the Pebble expressions render, and slide 10 packaging image fixed to the concept render with the official wordmark. Footers say "GrokBalls v10". Script v10. |
 | v11 | 11 | Mathieu's real device renders (his renders/ folder) replace the Pebble placeholder images. GrokBalls is shown as one product: Mathieu's device running Robin's software. The break reminder is a user setting of 60 min or 2 hrs (slides 4 and 7). Today's live demo is Robin's app on a laptop; the device prototype is in progress. Footers say "GrokBalls v11". Script v11. |
 | v12 | 11 | Open source idea added: the project is open source and can be used to teach children electronics and programming (slides 3, 10 and 11). Slide 8 has a slot for Robin's recorded demo video of the software, coming soon, with app screenshots as the fallback. Slide 9 has a real proof point: in Robin's app, a posture score below 75 for 3 seconds triggers a nudge. The closing slide links the repo github.com/GeraldinePrado/gpr_grokballs. Footers say "GrokBalls v12". Script v12. |
-| **v13 (current)** | 4 | Short recap deck for the new run order: hardware video by Mathieu, software demo video by Robin, then 4 recap slides, total under 2 minutes 30 seconds. Slide 1 what GrokBalls is, slide 2 two 16:9 video placeholder slots (Video 1 Hardware by Mathieu, Video 2 Software demo by Robin), slide 3 the four-step flow GrokBalls device, Node server, Voice agent, Grok Bot, with the sitting limit as your choice, 60 min or 2 hrs, slide 4 open source and built to teach kids electronics and coding, the team and the repo link. Hardware and software detail lives in the videos. Footers say "GrokBalls v13". Script v13, about 95 words. |
+| v13 | 4 | Short recap deck for the new run order: hardware video by Mathieu, software demo video by Robin, then 4 recap slides, total under 2 minutes 30 seconds. Slide 1 what GrokBalls is, slide 2 two 16:9 video placeholder slots (Video 1 Hardware by Mathieu, Video 2 Software demo by Robin), slide 3 the four-step flow GrokBalls device, Node server, Voice agent, Grok Bot, with the sitting limit as your choice, 60 min or 2 hrs, slide 4 open source and built to teach kids electronics and coding, the team and the repo link. Hardware and software detail lives in the videos. Footers say "GrokBalls v13". Script v13, about 95 words. |
+| **v14 (current)** | 3 | Same as v13 without the thank-you slide. Slide 1 adds the line "This project is open source and can be used to teach electronics and programming to children." and a small footer with the team (Mathieu, Software and Hardware Dev; Robin, Frontend / Data; Geraldine, UI Designer / Product Design) and github.com/GeraldinePrado/gpr_grokballs. Slides 2 and 3 unchanged. Footers say "GrokBalls v14". Script v14, about 35 seconds. |
 
-Still open in v13: the two videos for the slide 2 slots (Mathieu's hardware video, Robin's software demo video).
+Still open in v14: the two videos for the slide 2 slots (Mathieu's hardware video, Robin's software demo video).
 
 ## Brand versions
 
