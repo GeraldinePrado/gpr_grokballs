@@ -5,7 +5,7 @@ These folders are synced copies of the teammates' own repos, copied without thei
 | Folder | Teammate | Source repo | Source commit | Synced at |
 |---|---|---|---|---|
 | [robin_rbn_grokballs](robin_rbn_grokballs) | Robin, Frontend / Data | https://github.com/robinklaj1/rbn_grokballs | 4fe3738 (committed 12 Dec 2026, 2:00 PM Bangkok) | 12 Dec 2026, 2:52 PM Bangkok |
-| [mathieu_hardware](mathieu_hardware) | Mathieu, Software and Hardware Dev | https://github.com/MatioRIGARD/grok_hackathon_2026_12_12 | ef8307e (committed 12 Dec 2026, 2:54 PM Bangkok) | 12 Dec 2026, 2:57 PM Bangkok |
+| [mathieu_hardware](mathieu_hardware) | Mathieu, Software and Hardware Dev | https://github.com/MatioRIGARD/grok_hackathon_2026_12_12 | a7d181f (committed 12 Dec 2026, 3:11 PM Bangkok) | 12 Dec 2026, 3:22 PM Bangkok |
 
 ## Changes made to the copies
 
@@ -18,3 +18,5 @@ These folders are synced copies of the teammates' own repos, copied without thei
 - Mathieu's repo uses Git LFS for CAD, image, video and zip files. Here those files are stored as normal files, and all of them are under 50 MB.
 - Update at 2:57 PM Bangkok: Mathieu's commit ef8307e adds renders/grokball-01-front.png, grokball-02-front-3q.png, grokball-03-side.png and grokball-04-rear-3q.png. These are stored with Git LFS in his repo, so the real image files were downloaded and checked against their LFS checksums before copying.
 - demo/work/s150.png and demo/work/s450.png are tracked in Mathieu's repo even though his .gitignore lists demo/work/, so they were force-added here to keep the copy complete.
+- Update at 3:22 PM Bangkok: mathieu_hardware refreshed to his commit a7d181f. It adds renders/grokball-05-top.png, grokball-06-screen-detail.png, two animated WebPs, the demo videos in demo/out-final and demo/video/public/assets/hardware, and the Remotion source for the 20 s hardware showcase. All LFS files were downloaded and checked against their LFS sha256 before copying. Nothing over 95 MB was skipped (no file is that large). A secret scan found nothing.
+- His English hardware film (grokball-en.mp4, commit c2f34bf) was removed from his main branch in 58ce247, so it is not in this copy. It lives in his git history, and the GrokBalls video v1 in video/v1 used it.
